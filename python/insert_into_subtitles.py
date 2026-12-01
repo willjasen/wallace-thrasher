@@ -1,79 +1,90 @@
-import sys
+#!/usr/bin/env python3
+"""Insert a subtitle entry and shift subsequent indexes."""
+
 import json
+import sys
 from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Optional, Sequence
 
-### Parameter #1 - Index to insert as
-### Parameter #2 - Speaker
-### Parameter #3 - Time offset
 
-file_to_edit = "/Users/willjasen/Application Data/GitHub/wallace-thrasher/jekyll/assets/json/alive-in-25/notline.json"
+DEFAULT_FILE_TO_EDIT = Path(
+    "/Users/willjasen/Application Data/GitHub/wallace-thrasher/"
+    "jekyll/assets/json/alive-in-25/notline.json"
+)
 
-# Replace hard-coded parameters with command-line arguments if provided
-if len(sys.argv) > 1:
-    index_to_insert_as = int(sys.argv[1])
-else:
-    index_to_insert_as = 0
 
-if len(sys.argv) > 2:
-    speaker = sys.argv[2]
-else:
-    speaker = "LPC"
+def parse_time(value: str) -> datetime:
+    return datetime.strptime(value, "%H:%M:%S,%f")
 
-if len(sys.argv) > 3:
-    time_offset = int(sys.argv[3])
-else:
-    time_offset = 0
 
-# Helper functions to parse and format time strings
-def parse_time(tstr):
-    return datetime.strptime(tstr, "%H:%M:%S,%f")
+def format_time(value: datetime) -> str:
+    return value.strftime("%H:%M:%S,%f")[:-3]
 
-def format_time(dt):
-    return dt.strftime("%H:%M:%S,%f")[:-3]
 
-# Load the JSON file
-with open(file_to_edit, "r") as f:
-    data = json.load(f)
+def insert_into_subtitles(
+    file_to_edit: Path,
+    index_to_insert_as: int = 0,
+    speaker: str = "LPC",
+    time_offset: int = 0,
+) -> None:
+    path = Path(file_to_edit)
+    with path.open("r", encoding="utf-8") as source:
+        data = json.load(source)
 
-# Create your new object (adjust values as needed)
-new_object = {
-    "Index": index_to_insert_as,
-    "Start Time": "00:00:xx,xxx",  # adjust accordingly
-    "End Time": "00:00:xx,xxx",    # adjust accordingly
-    "Speaker": speaker,
-    "Text": ""
-}
+    if not isinstance(data, list) or any(
+        not isinstance(item, dict)
+        or not isinstance(item.get("Index"), int)
+        or not isinstance(item.get("Start Time"), str)
+        or not isinstance(item.get("End Time"), str)
+        for item in data
+    ):
+        raise ValueError("Subtitle data must be a list of entries with Index and time fields")
 
-# Find the position of the object with Index (index_to_insert_as - 1)
-insert_at = next((i for i, obj in enumerate(data) if obj["Index"] == index_to_insert_as - 1), None)
-if insert_at is None:
-    print("Could not find an object with Index " + str(index_to_insert_as - 1))
-    exit(1)
+    previous_index = index_to_insert_as - 1
+    insert_at = next(
+        (position for position, item in enumerate(data) if item["Index"] == previous_index),
+        None,
+    )
+    if insert_at is None:
+        raise ValueError(f"Could not find an object with Index {previous_index}")
 
-# Compute new time based on previous object's Start Time and the time_offset
-prev_obj = data[insert_at]
-computed_dt = parse_time(prev_obj["Start Time"]) + timedelta(seconds=time_offset)
-new_time_str = format_time(computed_dt)
+    previous = data[insert_at]
+    new_time = format_time(
+        parse_time(previous["Start Time"]) + timedelta(seconds=time_offset)
+    )
+    previous_end = previous["End Time"]
+    parse_time(previous_end)
+    new_object = {
+        "Index": index_to_insert_as,
+        "Start Time": new_time,
+        "End Time": previous_end,
+        "Speaker": speaker,
+        "Text": "",
+    }
 
-# Update previous object's End Time and new object's Start Time with the computed time
-old_end_time = prev_obj["End Time"]
-prev_obj["End Time"] = new_time_str
-new_object["Start Time"] = new_time_str
-new_object["End Time"] = old_end_time
+    previous["End Time"] = new_time
+    data.insert(insert_at + 1, new_object)
+    for item in data[insert_at + 2:]:
+        item["Index"] += 1
 
-# Display the found object for the previous index
-print("Found object:", prev_obj)
+    with path.open("w", encoding="utf-8") as destination:
+        json.dump(data, destination, indent=2)
 
-# Insert the new object immediately after the previous object
-data.insert(insert_at + 1, new_object)
+    print("Found object:", previous)
+    print("Indexes updated successfully!")
 
-# Update the indexes for objects after the new object (starting at insert_at+2)
-for i in range(insert_at + 2, len(data)):
-    old_index = data[i]["Index"]
-    data[i]["Index"] += 1
 
-# Save the updated JSON back to the file (or a new file)
-with open(file_to_edit, "w") as f:
-    json.dump(data, f, indent=2)
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    index_to_insert_as = int(args[0]) if len(args) > 0 else 0
+    speaker = args[1] if len(args) > 1 else "LPC"
+    time_offset = int(args[2]) if len(args) > 2 else 0
+    insert_into_subtitles(
+        DEFAULT_FILE_TO_EDIT, index_to_insert_as, speaker, time_offset
+    )
+    return 0
 
-print("Indexes updated successfully!")
+
+if __name__ == "__main__":
+    raise SystemExit(main())
