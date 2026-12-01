@@ -4,7 +4,7 @@
   "description": "![GitHub Release](https://img.shields.io/github/v/release/willjasen/wallace-thrasher) -- the latest version",
   "main": "index.js",
   "scripts": {
-    "test": "node --test tests/*.test.js",
+    "test": "node --test tests/*.test.js && cargo test --manifest-path rust/wiki-tool/Cargo.toml",
     "test:e2e": "playwright test",
     "test:e2e:docker": "docker compose --profile e2e run --rm playwright",
     "test:python": "python3 -m unittest discover -s python -p 'test_*.py' -v",
