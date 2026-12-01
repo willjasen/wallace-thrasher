@@ -32,12 +32,7 @@
   "name": {{ site.title | jsonify }},
   "url": {{ site.url | append: site.baseurl | append: "/" | jsonify }},
   "description": {{ organization_description | jsonify }},
-  "image": {{ absolute_logo_url | jsonify }},
-  "potentialAction": {
-    "@type": "SearchAction",
-    "target": "{{ "/subtitles/" | absolute_url }}?q={search_term_string}",
-    "query-input": "required name=search_term_string"
-  }
+  "image": {{ absolute_logo_url | jsonify }}
 }
 </script>
 

@@ -69,17 +69,33 @@ class GeneratePagesTest < Minitest::Test
       assert_equal 42, without_subtitles.data["track_length"]
       assert_equal [], without_subtitles.data["track_subtitles"]
       assert_equal "No Subtitles - Sample Album", without_subtitles.data["title"]
-      assert_equal "Subtitles, speaker notes, and track details for No Subtitles - Sample Album.",
+      assert_equal "No Subtitles from Sample Album by Longmont Potion Castle. Track details and subtitles.",
                    without_subtitles.data["description"]
       assert_equal "/assets/img/albums/sample-cover.jpg", without_subtitles.data["image"]
       assert_equal Time.parse("2024-02-03T03:04:05+00:00"), without_subtitles.data["last_modified_at"]
 
       assert_equal File.join(root, "_tracks", "sample-album-with-subtitles.md"), with_subtitles.path
       assert_equal "/tracks/sample-album/with-subtitles/", with_subtitles.url
-      assert_equal "First subtitle. Second subtitle.", with_subtitles.data["description"]
+      assert_equal "With Subtitles from Sample Album by Longmont Potion Castle. First subtitle. Second subtitle.",
+                   with_subtitles.data["description"]
       assert_equal album["Tracks"][1], with_subtitles.data["track_data"]
       assert_equal Time.parse("2024-02-01T01:02:03+00:00"), with_subtitles.data["last_modified_at"]
       assert site.config["indexable"]
+    end
+  end
+
+  def test_track_description_limits_long_subtitle_excerpts
+    with_site do |root, site|
+      album = album_data
+      album["Tracks"][1]["Subtitles"] = [{ "Text" => "A long subtitle. " * 20 }]
+      write_source_file(root, "assets/json/data.combined.json", JSON.generate("Albums" => [album]), "2024-02-01T01:02:03+00:00")
+
+      with_indexable_pages { Jekyll::TrackPagesGenerator.new.generate(site) }
+
+      description = site.collections["tracks"].docs.last.data["description"]
+      assert description.start_with?("With Subtitles from Sample Album by Longmont Potion Castle. ")
+      assert_operator description.length, :<=, 155
+      assert description.end_with?("...")
     end
   end
 

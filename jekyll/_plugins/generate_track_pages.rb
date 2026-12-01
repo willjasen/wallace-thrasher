@@ -58,7 +58,7 @@ module Jekyll
       # render the same data that powers the client-side search index.
       doc.data['track_data'] = track_data
       doc.data['title'] = title
-      doc.data['description'] = summary.empty? ? "Subtitles, speaker notes, and track details for #{title}." : summary
+      doc.data['description'] = track_description(track_data['Track_Title'], album_data['Album'], summary)
       doc.data['image'] = "/assets/img/albums/#{album_data['Album_Picture']}"
       doc.data['permalink'] = "/tracks/#{album_slug}/#{track_slug}/"
       doc
@@ -72,6 +72,15 @@ module Jekyll
         .join(' ')
         .slice(0, 155)
         .to_s
+    end
+
+    def track_description(track_title, album_title, summary)
+      introduction = "#{track_title} from #{album_title} by Longmont Potion Castle."
+      details = summary.empty? ? 'Track details and subtitles.' : summary
+      description = "#{introduction} #{details}"
+      return description if description.length <= 155 || introduction.length >= 155
+
+      "#{description[0, 152].rstrip}..."
     end
   end
 end
