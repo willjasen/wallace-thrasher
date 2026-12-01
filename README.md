@@ -1,5 +1,10 @@
 # wallace-thrasher
 
+<a href="https://stretchie.net" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/website?url=https%3A%2F%2Fstretchie.net&up_message=online&down_message=offline&label=site" alt="Website"></a>
+<a href="https://github.com/willjasen/wallace-thrasher/blob/main/gpl-3.0.txt" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/source-GPLv3-blue" alt="Source license"></a>
+<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/data-CC--BY--SA%203.0-blue" alt="Data license"></a>
+<a href="https://github.com/willjasen/wallace-thrasher/issues" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/github/issues/willjasen/wallace-thrasher" alt="Open issues"></a>
+
 a website project involving the works of [longmont potion castle](https://en.wikipedia.org/wiki/Longmont_Potion_Castle)
 
 *you can call me stretchie*
@@ -88,9 +93,11 @@ notes on version history can be found on the [version history](https://stretchie
 
 the codename for this project was chosen as "wallace-thrasher", as it is an alias used in the original alex trebek call on lpc 7. from there, it was a natural decision to then call the web app "stretchie".
 
-### 🧪 Testing 🧪
+### 🏠 Run locally 🏠
 
-Run the unit tests with `npm test`. For browser tests, first build the production site from `jekyll/` with `JEKYLL_ENV=production bundle exec jekyll build`, then run `docker compose --profile e2e run --rm playwright`. The Playwright container serves the generated `jekyll/_site/` locally while the tests run.
+Run `docker compose up -d website` to install the Ruby dependencies, build the site in production mode, and serve it locally. The first startup can take a while and requires network access. Run `docker compose logs -f website` to follow the build, then `docker compose port website 4000` to find its automatically assigned localhost port. Open that address in a browser. Recreate the service to rebuild after changing site files: `docker compose up -d --force-recreate website`. Stop it with `docker compose down`.
+
+When running from a Git worktree, Git history may be inaccessible inside the container; sitemap dates then use source file modification times instead.
 
 The wiki metadata merger has a Python reference implementation and an opt-in
 Rust implementation. Run `python3 -m unittest python/test_wiki_metadata_merge.py`

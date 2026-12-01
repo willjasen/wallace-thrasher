@@ -1663,6 +1663,17 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
+    # Default to the Rust implementation when it has been built. Set
+    # WIKI_TOOL_PYTHON=1 to explicitly retain the Python fallback.
+    if os.environ.get("WIKI_TOOL_PYTHON") != "1":
+        rust_bins = (
+            PROJECT_ROOT / "rust" / "wiki-tool" / "target" / "release" / "wiki-tool",
+            PROJECT_ROOT / "rust" / "wiki-tool" / "target" / "debug" / "wiki-tool",
+        )
+        rust_bin = next((path for path in rust_bins if path.is_file()), None)
+        if rust_bin:
+            os.execv(str(rust_bin), [str(rust_bin), *sys.argv[1:]])
+
     parser = build_parser()
     args   = parser.parse_args()
 

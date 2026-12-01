@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -9,6 +10,8 @@ SPEC = importlib.util.spec_from_file_location("wiki_scrape_and_merge", MODULE_PA
 wiki = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader is not None
 SPEC.loader.exec_module(wiki)
+
+FIXTURES_DIR = Path(__file__).parent / "fixtures" / "wiki"
 
 
 def subtitle(index, speaker, text):
@@ -22,6 +25,25 @@ def subtitle(index, speaker, text):
 
 
 class WikitextParsingTests(unittest.TestCase):
+    def test_loads_table_and_legacy_transcript_fixtures(self):
+        table = (FIXTURES_DIR / "table-transcript.txt").read_text(encoding="utf-8")
+        legacy = (FIXTURES_DIR / "legacy-transcript.txt").read_text(encoding="utf-8")
+
+        self.assertEqual(
+            wiki.parse_transcript_from_wikitext(table),
+            [("LPC", "Hello, there."), ("Pam", "Can I help you?")],
+        )
+        self.assertEqual(
+            wiki.parse_transcript_from_wikitext(legacy),
+            [
+                (None, "[ring]"),
+                (None, "Squaresville."),
+                ("LPC", "Hi."),
+                (None, "Hello?"),
+                ("LPC", "Yes, I was calling about my overalls."),
+            ],
+        )
+
     def test_extracts_unquoted_table_attributes(self):
         cell = '| style=width:13%; text-align:right; |Man (2):'
         self.assertEqual(wiki._extract_speaker_name(wiki._extract_cell_content(cell)), "Man (2)")
@@ -99,6 +121,19 @@ Hello?
 
 
 class AlignmentTests(unittest.TestCase):
+    def test_fixture_alignment_preserves_indexes_and_speaker_labels(self):
+        table = (FIXTURES_DIR / "table-transcript.txt").read_text(encoding="utf-8")
+        entries = json.loads((FIXTURES_DIR / "subtitles.json").read_text(encoding="utf-8"))
+        source = wiki.parse_transcript_from_wikitext(table)
+
+        aligned = wiki.align_wiki_to_json(source, entries)
+
+        self.assertEqual([item["json_index"] for item in aligned], [1, 2, 3])
+        by_index = {item["json_index"]: item for item in aligned}
+        self.assertEqual(by_index[1]["wiki_speaker"], "LPC")
+        self.assertEqual(by_index[2]["wiki_speaker"], "LPC")
+        self.assertEqual(by_index[3]["wiki_speaker"], "Pam")
+
     def test_splits_one_wiki_turn_across_timestamped_subtitles(self):
         source = [(None, "Hey, uh, sir, I think you called the other day. What I do is set up an interview, okay?")]
         entries = [
