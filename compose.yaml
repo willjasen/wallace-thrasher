@@ -1,5 +1,26 @@
 services:
+  website:
+    image: ruby:3.3.10
+    platform: linux/amd64
+    working_dir: /workspace/jekyll
+    volumes:
+      - .:/workspace
+      - jekyll_bundle:/usr/local/bundle
+    environment:
+      BUNDLE_FROZEN: "true"
+      DOCFIND_INSTALL_DIR: /usr/local/bundle/bin
+      DOCFIND_BIN: /usr/local/bundle/bin/docfind
+      JEKYLL_ENV: production
+    ports:
+      - "127.0.0.1::4000"
+    command:
+      - sh
+      - -c
+      - bundle install && sh scripts/install-docfind.sh && bundle exec jekyll build && exec bundle exec ruby -run -e httpd -- --bind-address=0.0.0.0 --port=4000 _site
+
   tests:
+    profiles:
+      - test
     image: node:26.13.1-alpine
     working_dir: /workspace
     volumes:
@@ -26,4 +47,5 @@ services:
       - cp package.json /tmp/playwright-deps/package.json && npm install --prefix /tmp/playwright-deps --no-package-lock && /tmp/playwright-deps/node_modules/.bin/playwright test
 
 volumes:
+  jekyll_bundle:
   playwright_node_modules:

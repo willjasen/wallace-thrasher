@@ -88,6 +88,12 @@ notes on version history can be found on the [version history](https://stretchie
 
 the codename for this project was chosen as "wallace-thrasher", as it is an alias used in the original alex trebek call on lpc 7. from there, it was a natural decision to then call the web app "stretchie".
 
+### 🏠 Run locally 🏠
+
+Run `docker compose up -d website` to install the Ruby dependencies, build the site in production mode, and serve it locally. The first startup can take a while and requires network access. Run `docker compose logs -f website` to follow the build, then `docker compose port website 4000` to find its automatically assigned localhost port. Open that address in a browser. Recreate the service to rebuild after changing site files: `docker compose up -d --force-recreate website`. Stop it with `docker compose down`.
+
+When running from a Git worktree, Git history may be inaccessible inside the container; sitemap dates then use source file modification times instead.
+
 ### 🧪 Testing 🧪
 
 Install dependencies once with `npm install` and `(cd jekyll && bundle install)`. Run every test suite from the repository root with:
@@ -99,6 +105,8 @@ npm run test:all
 This runs the top-level Node tests, all Python `unittest` tests, each Jekyll Ruby test in an isolated process, builds the production Jekyll site, and runs the Playwright tests in Docker. The build installs the pinned docfind CLI when needed. The full command requires Node.js and npm, Python 3, Ruby 3.1 or later with Bundler, Docker Compose, and network access to download docfind and the configured remote theme.
 
 Run an individual suite with `npm test` (Node), `npm run test:python` (Python), or `npm run test:ruby` (Ruby). To run Playwright separately, run `npm run build:test-site` first, then `npm run test:e2e:docker`. The local `npm run test:e2e` command remains available when Playwright browsers are installed locally.
+
+Alternatively, run the Node tests with `docker compose run --rm tests`. For browser tests, the website service's completed build can be used instead of `npm run build:test-site`.
 
 The runbook in `runbooks/2026-12-01-wiki-rust-migration-assessment.md` documents the Rust migration evaluation and compatibility contract.
 
