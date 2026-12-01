@@ -90,9 +90,17 @@ the codename for this project was chosen as "wallace-thrasher", as it is an alia
 
 ### 🧪 Testing 🧪
 
-Run the unit tests with `npm test`. For browser tests, first build the production site from `jekyll/` with `JEKYLL_ENV=production bundle exec jekyll build`, then run `docker compose --profile e2e run --rm playwright`. The Playwright container serves the generated `jekyll/_site/` locally while the tests run.
+Install dependencies once with `npm install` and `(cd jekyll && bundle install)`. Run every test suite from the repository root with:
 
-For the Python wiki scrape, compare, report, snapshot, and merge tool, run `python3 -m unittest -v python/test_wiki_scrape_and_merge.py`. The runbook in `runbooks/2026-12-01-wiki-rust-migration-assessment.md` documents the Rust migration evaluation and compatibility contract.
+```sh
+npm run test:all
+```
+
+This runs the top-level Node tests, all Python `unittest` tests, each Jekyll Ruby test in an isolated process, builds the production Jekyll site, and runs the Playwright tests in Docker. The build installs the pinned docfind CLI when needed. The full command requires Node.js and npm, Python 3, Ruby 3.1 or later with Bundler, Docker Compose, and network access to download docfind and the configured remote theme.
+
+Run an individual suite with `npm test` (Node), `npm run test:python` (Python), or `npm run test:ruby` (Ruby). To run Playwright separately, run `npm run build:test-site` first, then `npm run test:e2e:docker`. The local `npm run test:e2e` command remains available when Playwright browsers are installed locally.
+
+The runbook in `runbooks/2026-12-01-wiki-rust-migration-assessment.md` documents the Rust migration evaluation and compatibility contract.
 
 ### ☎️ Call Us! ☎️
 
