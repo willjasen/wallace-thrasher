@@ -1,4 +1,4 @@
-# Wiki Rust migration assessment
+# Wiki Rust migration implementation
 
 **Issue:** [#254](https://github.com/willjasen/wallace-thrasher/issues/254)
 
@@ -27,17 +27,16 @@ The supported CLI commands and options are:
 - `migrate`, including `--snapshot` and `--force`
 
 Existing snapshot, comparison, cache, and backup JSON layouts remain external
-contracts. Snapshot IDs must use a 13-digit Unix-millisecond prefix, network
-failures must remain distinguishable from missing pages, and merge writes must
-preserve approved-only changes, stale-source rejection, backups, and dry-run
-behavior.
+contracts. Snapshot IDs use a 13-digit Unix-millisecond prefix, network failures
+remain distinguishable from missing pages, and merge writes preserve
+approved-only changes, stale-source rejection, backups, and dry-run behavior.
 
 ## Implementation approach
 
 The Rust crate is organized with pure parsing and alignment functions in
 `src/lib.rs` and CLI/filesystem/network orchestration in `src/main.rs`.
 
-1. Wikitext parsing and page status use fixture tests for table and legacy pages.
+1. Wikitext parsing and page status use table and legacy fixture tests.
 2. Normalization, uncertainty handling, alignment, and speaker mapping are
    implemented as Rust functions.
 3. Comparison and report JSON use the existing `format_version: 2` layout.
@@ -52,32 +51,26 @@ missing-page, and request-delay behavior without live wiki access.
 
 ## Runtime and build prerequisites
 
-Python 3.10+ is the supported runtime for the current tool. It uses only the
-Python standard library. Run its unit tests with:
-
-```sh
-python3 -m unittest -v python/test_wiki_scrape_and_merge.py
-```
-
-Rust stable is required. The Rust 1.85+ toolchain should build the crate.
-Build and test it with:
+Python 3.10+ remains supported as the fallback runtime. The Rust stable
+toolchain is required for the Rust binary. Build and test it with:
 
 ```sh
 cargo build --manifest-path rust/wiki-tool/Cargo.toml --release
 cargo test --manifest-path rust/wiki-tool/Cargo.toml
 ```
 
+The Python entry point finds the Rust release binary first and then the debug
+binary. Set `WIKI_TOOL_PYTHON=1` to bypass Rust.
+
 ## Fixtures and parity
 
 `python/fixtures/wiki/` contains representative table and legacy wikitext plus
-a timestamped subtitle fixture. Unit tests exercise fixture parsing and
-alignment. Existing checked-in scrape and comparison archives provide additional
-realistic Python behavior coverage but are not copied or rewritten during tests.
+a timestamped subtitle fixture. Rust unit tests cover the table and legacy
+parsers and duplicate subtitle indices. Python unit tests cover alignment,
+comparison, and CLI argument behavior.
 
-No representative workload currently demonstrates a CPU bottleneck. The existing
-suite completes quickly and the dominant cost of `scrape` is bounded network
-I/O. The migration should not claim a speed improvement without a reproducible
-fixture/benchmark comparing equivalent workloads.
+Existing checked-in scrape and comparison archives provide realistic workflow
+data. No speed claim is made without a reproducible benchmark.
 
 ## Safe operation
 

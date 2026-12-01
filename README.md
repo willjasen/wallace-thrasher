@@ -92,7 +92,7 @@ the codename for this project was chosen as "wallace-thrasher", as it is an alia
 
 Run the unit tests with `npm test`. For browser tests, first build the production site from `jekyll/` with `JEKYLL_ENV=production bundle exec jekyll build`, then run `docker compose --profile e2e run --rm playwright`. The Playwright container serves the generated `jekyll/_site/` locally while the tests run.
 
-For the Python wiki scrape, compare, report, snapshot, and merge tool, run `python3 -m unittest -v python/test_wiki_scrape_and_merge.py`. The runbook in `runbooks/2026-12-01-wiki-rust-migration-assessment.md` documents the Rust migration evaluation and compatibility contract.
+For the Python wiki scrape, compare, report, snapshot, and merge tool, run `python3 -m unittest -v python/test_wiki_scrape_and_merge.py`. The runbook in `runbooks/2026-12-01-wiki-rust-migration-implementation.md` documents the Rust implementation and compatibility contract.
 
 The Rust implementation is built with `cargo build --manifest-path rust/wiki-tool/Cargo.toml --release`. When built, `python/wiki_scrape_and_merge.py` automatically executes the Rust binary. Set `WIKI_TOOL_PYTHON=1` to use the Python fallback explicitly. Build and test the Rust tool with `cargo test --manifest-path rust/wiki-tool/Cargo.toml`.
 ### ☎️ Call Us! ☎️
