@@ -92,6 +92,8 @@ the codename for this project was chosen as "wallace-thrasher", as it is an alia
 
 Run the unit tests with `npm test`. For browser tests, first build the production site from `jekyll/` with `JEKYLL_ENV=production bundle exec jekyll build`, then run `docker compose --profile e2e run --rm playwright`. The Playwright container serves the generated `jekyll/_site/` locally while the tests run.
 
+For the Python wiki scrape, compare, report, snapshot, and merge tool, run `python3 -m unittest -v python/test_wiki_scrape_and_merge.py`. The runbook in `runbooks/2026-12-01-wiki-rust-migration-assessment.md` documents the Rust migration evaluation and compatibility contract.
+
 ### ☎️ Call Us! ☎️
 
 if you'd like to speak further with the bangkok sod center, visit [stretchie.net](https://stretchie.net/about/?call=open) and use the **call** button in the bottom-left corner to call through your web browser. the microphone for this feature stays muted.
