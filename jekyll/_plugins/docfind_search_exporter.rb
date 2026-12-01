@@ -68,7 +68,9 @@ module DocfindSearchExporter
     input_path = File.join(File.dirname(output_dir), "#{kind}.json")
     File.write(input_path, JSON.generate(documents))
 
-    stdout, stderr, status = Open3.capture3(binary, input_path, output_dir)
+    # Pass an argv array to Ruby's spawn API. Never combine the executable and
+    # arguments into a shell command string.
+    stdout, stderr, status = Open3.capture3([binary, binary], input_path, output_dir)
     return if status.success?
 
     raise Jekyll::Errors::FatalException,
@@ -78,14 +80,16 @@ module DocfindSearchExporter
   def self.resolve_binary
     configured = ENV["DOCFIND_BIN"]
     if configured
-      return configured if File.executable?(configured)
+      expanded = File.expand_path(configured)
+      return expanded if File.file?(expanded) && File.executable?(expanded)
 
       raise Jekyll::Errors::FatalException,
             "DOCFIND_BIN is set to a missing or non-executable file: #{configured}"
     end
 
-    return "docfind" if ENV.fetch("PATH", "").split(File::PATH_SEPARATOR).any? do |directory|
-      File.executable?(File.join(directory, "docfind"))
+    ENV.fetch("PATH", "").split(File::PATH_SEPARATOR).each do |directory|
+      candidate = File.expand_path("docfind", directory)
+      return candidate if File.file?(candidate) && File.executable?(candidate)
     end
 
     raise Jekyll::Errors::FatalException,
