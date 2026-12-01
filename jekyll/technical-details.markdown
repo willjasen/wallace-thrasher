@@ -115,7 +115,7 @@ This runs the top-level Node tests, all Python `unittest` tests, each Jekyll Rub
 
 Run an individual suite with `npm test` (Node), `npm run test:python` (Python), or `npm run test:ruby` (Ruby). To run Playwright separately, run `npm run build:test-site` first, then `npm run test:e2e:docker`. The local `npm run test:e2e` command remains available when Playwright browsers are installed locally.
 
-With Docker Compose available (including through OrbStack), run the full JavaScript suite from the repository root with `docker compose up --abort-on-container-exit --exit-code-from tests`. The test service uses Node.js 26.13.1 and npm 12.2.2, mounts the repository read-only, and leaves its logs available in OrbStack. The first run downloads the image; each run installs the pinned npm version inside the container.
+With Docker Compose available (including through OrbStack), run the Node and Rust tests from the repository root with `docker compose run --rm tests`. Docker builds the test image with Node.js 26.13.1, npm 12.2.2, and Rust, mounts the repository read-only, and writes Cargo build artifacts inside the container. The first run requires network access to build the image and download Rust dependencies.
 
 For browser tests, the website service's completed build can be used instead of `npm run build:test-site`.
 

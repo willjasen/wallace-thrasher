@@ -21,14 +21,18 @@ services:
   tests:
     profiles:
       - test
-    image: node:26.13.1-alpine
+    build:
+      context: ./tests
+      dockerfile: Dockerfile
     working_dir: /workspace
     volumes:
       - .:/workspace:ro
+    environment:
+      CARGO_TARGET_DIR: /tmp/cargo-target
     command:
       - sh
       - -c
-      - npm install --global npm@12.2.2 && node --version && npm --version && npm test
+      - node --version && npm --version && cargo --version && npm test
 
   playwright:
     profiles:
