@@ -75,6 +75,9 @@ fn fetch_wikitext(title: &str) -> Result<Option<String>, String> {
 }
 
 fn project_root() -> PathBuf {
+    if let Some(root) = env::var_os("WIKI_METADATA_MERGE_ROOT") {
+        return PathBuf::from(root);
+    }
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
