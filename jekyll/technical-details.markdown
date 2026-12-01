@@ -78,6 +78,8 @@ the same file is exposed through a read-only browser API. the API downloads and 
 
 the keys of `USB_Directory` and `USB_Filename` refer to the respective directory and filename of the mp3 that resides on a "LPC Ultimate Session Bundle" usb drive that are occasionally available for sale via [lpc's website](http://longmontpotioncastle.com/). these two pieces of data are used to play audio, if the files from the usb collection are uploaded.
 
+the LPC USB file resolver uses a Rust WebAssembly module to select exact, normalized, or uniquely matching punctuation-insensitive paths. its JavaScript bindings retain browser-native Unicode normalization and load the module before making the USB collection available to the player. the compiled module is checked in so normal Jekyll and Netlify builds do not need Rust.
+
 ### 🛠️ Building 🛠️
 
 to install the project's dependencies, ensure Ruby is installed, then install its necessary gems by running: `bundle install; bundle update;`
@@ -86,21 +88,40 @@ to create the default indexable production build, install the pinned docfind CLI
 
 when the LPC USB collection is available locally, the build can also verify that every catalog album directory and track filename matches the USB files. set `LPC_USB_ROOT` to the USB collection's root before building, for example: `LPC_USB_ROOT="/path/to/LPC USB" JEKYLL_ENV=production bundle exec jekyll build`.
 
+after changing the Rust resolver, regenerate its checked-in WebAssembly asset from the repository root:
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo test --locked --manifest-path rust/lpc-file-resolver/Cargo.toml
+cargo build --locked --release --target wasm32-unknown-unknown --manifest-path rust/lpc-file-resolver/Cargo.toml
+cp rust/lpc-file-resolver/target/wasm32-unknown-unknown/release/lpc_file_resolver.wasm jekyll/assets/wasm/lpc-file-resolver.wasm
+```
+
+run `npm test` for the JavaScript/WASM compatibility tests and the Playwright suite after a production build for browser integration coverage.
+
 to build the site with the shared browser-rendered track viewer instead of fully rendered track HTML, run: `JEKYLL_ENV=production INDEXABLE=false bundle exec jekyll build`
 
 to build and start a local web server, run this command from the `jekyll` directory: `JEKYLL_ENV=production bundle exec jekyll serve`
 
-### Running JavaScript tests
+### 🧪 Testing 🧪
 
-With Docker Compose available (including through OrbStack), run from the repository root:
+Install dependencies once with `npm install` and `(cd jekyll && bundle install)`. Run every test suite from the repository root with:
 
 ```sh
-docker compose up --abort-on-container-exit --exit-code-from tests
+npm run test:all
 ```
 
-The test service uses Node.js 26.13.1 and npm 12.2.2, mounts the repository read-only, and runs the full JavaScript suite. The stopped container and its logs remain available in OrbStack. The first run downloads the image; each run installs the pinned npm version inside the container.
+This runs the top-level Node tests, all Python `unittest` tests, each Jekyll Ruby test in an isolated process, builds the production Jekyll site, and runs the Playwright tests in Docker. The build installs the pinned docfind CLI when needed. The full command requires Node.js and npm, Python 3, Ruby 3.1 or later with Bundler, Docker Compose, and network access to download docfind and the configured remote theme.
 
-With Node.js installed locally, the same suite runs with `npm test`.
+Run an individual suite with `npm test` (Node), `npm run test:python` (Python), or `npm run test:ruby` (Ruby). To run Playwright separately, run `npm run build:test-site` first, then `npm run test:e2e:docker`. The local `npm run test:e2e` command remains available when Playwright browsers are installed locally.
+
+With Docker Compose available (including through OrbStack), run the Node and Rust tests from the repository root with `docker compose run --rm tests`. Docker builds the test image with Node.js 26.13.1, npm 12.2.2, and Rust, mounts the repository read-only, and writes Cargo build artifacts inside the container. The first run requires network access to build the image and download Rust dependencies.
+
+For browser tests, the website service's completed build can be used instead of `npm run build:test-site`.
+
+The runbook in `runbooks/2026-12-01-wiki-rust-migration-assessment.md` documents the Rust migration evaluation and compatibility contract.
+
+The Rust implementation is built with `cargo build --manifest-path rust/wiki-tool/Cargo.toml --release`. When built, `python/wiki_scrape_and_merge.py` automatically executes the Rust binary. Set `WIKI_TOOL_PYTHON=1` to use the Python fallback explicitly. Build and test the Rust tool with `cargo test --manifest-path rust/wiki-tool/Cargo.toml`.
 
 ### 📤 Deployment 📤
 

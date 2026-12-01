@@ -1,9 +1,9 @@
 # wallace-thrasher
 
-[![Website](https://img.shields.io/website?url=https%3A%2F%2Fstretchie.net&up_message=online&down_message=offline&label=site)](https://stretchie.net)
-[![Source license](https://img.shields.io/badge/source-GPLv3-blue)](https://github.com/willjasen/wallace-thrasher/blob/main/gpl-3.0.txt)
-[![Data license](https://img.shields.io/badge/data-CC--BY--SA%203.0-blue)](https://creativecommons.org/licenses/by-sa/3.0/)
-[![Open issues](https://img.shields.io/github/issues/willjasen/wallace-thrasher)](https://github.com/willjasen/wallace-thrasher/issues)
+<a href="https://stretchie.net" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/website?url=https%3A%2F%2Fstretchie.net&up_message=online&down_message=offline&label=site" alt="Website"></a>
+<a href="https://github.com/willjasen/wallace-thrasher/blob/main/gpl-3.0.txt" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/source-GPLv3-blue" alt="Source license"></a>
+<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/data-CC--BY--SA%203.0-blue" alt="Data license"></a>
+<a href="https://github.com/willjasen/wallace-thrasher/issues" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/github/issues/willjasen/wallace-thrasher" alt="Open issues"></a>
 
 a website project involving the works of [longmont potion castle](https://en.wikipedia.org/wiki/Longmont_Potion_Castle)
 
@@ -98,24 +98,6 @@ the codename for this project was chosen as "wallace-thrasher", as it is an alia
 Run `docker compose up -d website` to install the Ruby dependencies, build the site in production mode, and serve it locally. The first startup can take a while and requires network access. Run `docker compose logs -f website` to follow the build, then `docker compose port website 4000` to find its automatically assigned localhost port. Open that address in a browser. Recreate the service to rebuild after changing site files: `docker compose up -d --force-recreate website`. Stop it with `docker compose down`.
 
 When running from a Git worktree, Git history may be inaccessible inside the container; sitemap dates then use source file modification times instead.
-
-### 🧪 Testing 🧪
-
-Install dependencies once with `npm install` and `(cd jekyll && bundle install)`. Run every test suite from the repository root with:
-
-```sh
-npm run test:all
-```
-
-This runs the top-level Node tests, all Python `unittest` tests, each Jekyll Ruby test in an isolated process, builds the production Jekyll site, and runs the Playwright tests in Docker. The build installs the pinned docfind CLI when needed. The full command requires Node.js and npm, Python 3, Ruby 3.1 or later with Bundler, Docker Compose, and network access to download docfind and the configured remote theme.
-
-Run an individual suite with `npm test` (Node), `npm run test:python` (Python), or `npm run test:ruby` (Ruby). To run Playwright separately, run `npm run build:test-site` first, then `npm run test:e2e:docker`. The local `npm run test:e2e` command remains available when Playwright browsers are installed locally.
-
-Alternatively, run the Node and Rust tests with `docker compose run --rm tests`. Docker builds the test image with both toolchains and keeps the source mount read-only. For browser tests, the website service's completed build can be used instead of `npm run build:test-site`.
-
-The runbook in `runbooks/2026-12-01-wiki-rust-migration-assessment.md` documents the Rust migration evaluation and compatibility contract.
-
-The Rust implementation is built with `cargo build --manifest-path rust/wiki-tool/Cargo.toml --release`. When built, `python/wiki_scrape_and_merge.py` automatically executes the Rust binary. Set `WIKI_TOOL_PYTHON=1` to use the Python fallback explicitly. Build and test the Rust tool with `cargo test --manifest-path rust/wiki-tool/Cargo.toml`.
 
 ### ☎️ Call Us! ☎️
 
