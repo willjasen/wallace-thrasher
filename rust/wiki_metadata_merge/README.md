@@ -26,6 +26,10 @@ building as needed. Cargo must remain available at runtime; build or execution
 failures are reported and never trigger a Python fallback. Run from any working
 directory by providing the path to the Python script.
 
+Set `WIKI_METADATA_MERGE_ROOT` to use an alternate project data root instead of
+the repository root. This is useful for isolated CLI testing; the root must
+contain `jekyll/assets/json/data.json` and any referenced transcript files.
+
 To explicitly run the Python implementation instead:
 
 ```bash
@@ -46,7 +50,9 @@ python3 -m unittest python/test_wiki_metadata_merge.py
 The Rust fixture suite covers wiki parsing, organization classification,
 explicit album/track usage, transcript loading, matching, atomic writes, and
 merge behavior. Cross-language fixture tests compare both parser output and
-generated metadata against the Python implementation.
+generated metadata against the Python implementation. CLI integration tests
+run the compiled executable against isolated fixture data and stubbed wiki
+responses, covering dry-run/write behavior, Python parity, and input failures.
 
 ## Parity
 
