@@ -11,6 +11,16 @@ document.addEventListener('DOMContentLoaded', function() {
   
   // Run on page load
   checkScreenSize();
+
+  const navLabel = document.querySelector('label[for="nav-trigger"]');
+  if (navLabel && navTrigger) {
+    navLabel.addEventListener('keydown', function(event) {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        navTrigger.checked = !navTrigger.checked;
+      }
+    });
+  }
   
   // Also run when screen is resized
   window.addEventListener('resize', checkScreenSize);
@@ -31,17 +41,28 @@ document.addEventListener('DOMContentLoaded', function() {
     toggle.addEventListener('click', function(event) {
       event.preventDefault();
       const dropdownItem = this.closest('.nav-dropdown');
-      
-      // On mobile, toggle the open class
-      if (window.innerWidth <= 600) {
-        dropdownItem.classList.toggle('open');
-        
-        // Close other dropdowns
-        document.querySelectorAll('.nav-dropdown').forEach(item => {
-          if (item !== dropdownItem && item.classList.contains('open')) {
-            item.classList.remove('open');
-          }
-        });
+      const willOpen = !dropdownItem.classList.contains('open');
+
+      document.querySelectorAll('.nav-dropdown').forEach(item => {
+        item.classList.remove('open');
+        item.classList.remove('closing');
+        const itemToggle = item.querySelector('.dropdown-toggle');
+        if (itemToggle) itemToggle.setAttribute('aria-expanded', 'false');
+      });
+
+      if (willOpen) {
+        dropdownItem.classList.add('open');
+        this.setAttribute('aria-expanded', 'true');
+      }
+    });
+
+    toggle.addEventListener('keydown', function(event) {
+      if (event.key === 'Escape') {
+        const dropdownItem = this.closest('.nav-dropdown');
+        dropdownItem.classList.remove('open');
+        dropdownItem.classList.remove('closing');
+        this.setAttribute('aria-expanded', 'false');
+        this.focus();
       }
     });
   });
@@ -55,6 +76,8 @@ document.addEventListener('DOMContentLoaded', function() {
       if (dropdownItem) {
         dropdownItem.classList.remove('open');
         dropdownItem.classList.add('closing');
+        const toggle = dropdownItem.querySelector('.dropdown-toggle');
+        if (toggle) toggle.setAttribute('aria-expanded', 'false');
       }
 
       if (navTrigger) {
@@ -76,6 +99,8 @@ document.addEventListener('DOMContentLoaded', function() {
       dropdowns.forEach(dropdown => {
         if (!dropdown.contains(event.target) && dropdown.classList.contains('open')) {
           dropdown.classList.remove('open');
+          const toggle = dropdown.querySelector('.dropdown-toggle');
+          if (toggle) toggle.setAttribute('aria-expanded', 'false');
         }
       });
     }

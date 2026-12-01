@@ -1,13 +1,13 @@
 {% include load-search.html %}
 
 <div id="status">
-  <img src="{{ site.baseurl }}/assets/img/loading.gif" id="statusImage" width="25" height="25" /> 
+  <img src="{{ site.baseurl }}/assets/img/loading.gif" id="statusImage" alt="Loading search data" width="25" height="25" />
   <script>
     var intervalId = setInterval(function() {
       if (dataLoaded) {
         clearInterval(intervalId);
         // console.log("Data has been loaded!");
-        document.getElementById('status').innerHTML = "<img src=\"{{ site.baseurl }}/assets/img/completed.png\" id=\"statusImage\" width=\"25\" height=\"25\" />";
+        document.getElementById('status').innerHTML = "<img src=\"{{ site.baseurl }}/assets/img/completed.png\" id=\"statusImage\" alt=\"Search data loaded\" width=\"25\" height=\"25\" />";
       } else if (window.searchLoadError) {
         clearInterval(intervalId);
         document.getElementById('status').textContent = "Search could not be loaded.";

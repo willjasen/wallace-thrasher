@@ -11,7 +11,7 @@ search_page: true
 {% include load-search.html %}
 
 <div class="alex-tracks-results">
-Alex Trebek shows up in <span id="alex-count-span"><img src="{{ site.baseurl }}/assets/img/loading.gif" id="statusImage" width="15" height="15" /></span> tracks!
+Alex Trebek shows up in <span id="alex-count-span"><img src="{{ site.baseurl }}/assets/img/loading.gif" id="statusImage" alt="Loading track count" width="15" height="15" /></span> tracks!
 
 <style>
   .alex-tracks-results {
