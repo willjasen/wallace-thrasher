@@ -9,7 +9,7 @@ module WikiDataExporter
   DATA_ROOT = File.expand_path("../../analysis/wiki", __dir__)
   CATALOG_PATH = File.expand_path("../assets/json/data.json", __dir__)
   PUBLIC_ROOT = "assets/wiki-data"
-  EXPORTED_DIRECTORIES = %w[comparisons scrapes].freeze
+  EXPORTED_DIRECTORIES = %w[comparisons scrapes merge-backups].freeze
 
   class Generator < Jekyll::Generator
     safe true
@@ -227,7 +227,10 @@ module WikiDataExporter
   Jekyll::Hooks.register :site, :post_write do |site|
     next unless Dir.exist?(DATA_ROOT)
 
-    destination_root = File.join(site.dest, PUBLIC_ROOT)
+    destination_root = File.expand_path(File.join(site.dest, PUBLIC_ROOT))
+    expanded_site_destination = File.expand_path(site.dest) + File::SEPARATOR
+    next unless destination_root.start_with?(expanded_site_destination)
+
     FileUtils.mkdir_p(destination_root)
 
     EXPORTED_DIRECTORIES.each do |name|

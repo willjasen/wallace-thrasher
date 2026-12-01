@@ -121,6 +121,97 @@ class DataExporterPluginsTest < Minitest::Test
     end
   end
 
+  def test_transcription_post_write_copies_comparisons_and_receipts_and_replaces_stale_files
+    Dir.mktmpdir("transcription post write") do |root|
+      data_root = File.join(root, "source", "whisper")
+      run_root = File.join(data_root, "album-a", "track-a", "20240101")
+      receipt_dir = File.join(run_root, "merge-receipts")
+      FileUtils.mkdir_p(receipt_dir)
+      File.write(File.join(run_root, "comparison.json"), '{"comparison":"current"}')
+      File.write(File.join(receipt_dir, "receipt.json"), '{"receipt":"current"}')
+
+      destination_root = File.join(root, "_site")
+      stale_path = File.join(destination_root, "assets", "transcription-data", "album-a", "track-a", "stale.json")
+      FileUtils.mkdir_p(File.dirname(stale_path))
+      File.write(stale_path, "stale")
+      site = Struct.new(:dest).new(destination_root)
+
+      with_constant(TranscriptionDataExporter, :DATA_ROOT, data_root) do
+        Jekyll::Hooks.trigger(:site, :post_write, site)
+      end
+
+      exported_root = File.join(destination_root, "assets", "transcription-data")
+      assert_equal '{"comparison":"current"}',
+                   File.read(File.join(exported_root, "album-a", "track-a", "20240101", "comparison.json"))
+      assert_equal '{"receipt":"current"}',
+                   File.read(File.join(exported_root, "album-a", "track-a", "20240101", "merge-receipts", "receipt.json"))
+      refute File.exist?(stale_path)
+    end
+  end
+
+  def test_wiki_post_write_copies_supported_directories_and_replaces_stale_files
+    Dir.mktmpdir("wiki post write") do |root|
+      data_root = File.join(root, "source", "wiki")
+      scrape_root = File.join(data_root, "scrapes", "1700000000000-alpha", "album-a")
+      comparison_root = File.join(data_root, "comparisons", "1700000000000-alpha", "album-a")
+      backup_root = File.join(data_root, "merge-backups", "1800000000000-alpha", "album-a")
+      [scrape_root, comparison_root, backup_root].each { |directory| FileUtils.mkdir_p(directory) }
+      File.write(File.join(scrape_root, "track-a.json"), '{"scrape":"current"}')
+      File.write(File.join(comparison_root, "track-a.json"), '{"comparison":"current"}')
+      File.write(File.join(backup_root, "track-a.json"), '{"backup":"current"}')
+
+      destination_root = File.join(root, "_site")
+      stale_root = File.join(destination_root, "assets", "wiki-data", "scrapes")
+      FileUtils.mkdir_p(stale_root)
+      File.write(File.join(stale_root, "stale.json"), "stale")
+      site = Struct.new(:dest).new(destination_root)
+
+      with_constant(WikiDataExporter, :DATA_ROOT, data_root) do
+        Jekyll::Hooks.trigger(:site, :post_write, site)
+      end
+
+      exported_root = File.join(destination_root, "assets", "wiki-data")
+      assert_equal '{"scrape":"current"}',
+                   File.read(File.join(exported_root, "scrapes", "1700000000000-alpha", "album-a", "track-a.json"))
+      assert_equal '{"comparison":"current"}',
+                   File.read(File.join(exported_root, "comparisons", "1700000000000-alpha", "album-a", "track-a.json"))
+      assert_equal '{"backup":"current"}',
+                   File.read(File.join(exported_root, "merge-backups", "1800000000000-alpha", "album-a", "track-a.json"))
+      refute File.exist?(File.join(stale_root, "stale.json"))
+    end
+  end
+
+  def test_post_write_hooks_do_not_copy_outside_the_site_destination
+    Dir.mktmpdir("exporter destination boundary") do |root|
+      destination_root = File.join(root, "_site")
+      outside_root = File.join(root, "outside")
+      transcription_root = File.join(root, "source", "whisper")
+      wiki_root = File.join(root, "source", "wiki")
+      transcription_run = File.join(transcription_root, "album-a", "track-a", "20240101")
+      FileUtils.mkdir_p(transcription_run)
+      FileUtils.mkdir_p(File.join(wiki_root, "scrapes", "1700000000000-alpha"))
+      File.write(File.join(transcription_run, "comparison.json"), "{}")
+      File.write(File.join(wiki_root, "scrapes", "1700000000000-alpha", "track-a.json"), "{}")
+      site = Struct.new(:dest).new(destination_root)
+
+      with_constants(TranscriptionDataExporter,
+                     DATA_ROOT: transcription_root,
+                     PUBLIC_ROOT: "../outside") do
+        Jekyll::Hooks.trigger(:site, :post_write, site)
+      end
+      refute Dir.exist?(outside_root),
+             "transcription exporter copied outside the Jekyll destination"
+
+      with_constants(WikiDataExporter,
+                     DATA_ROOT: wiki_root,
+                     PUBLIC_ROOT: "../outside") do
+        Jekyll::Hooks.trigger(:site, :post_write, site)
+      end
+      refute Dir.exist?(outside_root),
+             "wiki exporter copied outside the Jekyll destination"
+    end
+  end
+
   private
 
   def write_json(directory, filename, value)
