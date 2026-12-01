@@ -57,6 +57,78 @@ class GradioInputDataTests(unittest.TestCase):
         self.assertEqual(values[7], "UVR-MDX")
         self.assertEqual(values[8], "mps")
 
+    def test_keeps_defaults_for_unmatched_choices_and_unrecognized_controls(self):
+        components = [
+            {"id": 1, "type": "file", "props": {"label": "Audio file"}},
+            {"id": 2, "type": "dropdown", "props": {"label": "Model", "value": "default-model", "choices": ["default-model"]}},
+            {"id": 3, "type": "dropdown", "props": {"label": "Language", "value": "Automatic Detection", "choices": ["Automatic Detection"]}},
+            {"id": 4, "type": "dropdown", "props": {"label": "Device", "value": "cuda", "choices": ["cuda"]}},
+            {"id": 5, "type": "textbox", "props": {"label": "Custom option", "value": "unchanged"}},
+        ]
+        with tempfile.NamedTemporaryFile(suffix=".mp3") as audio:
+            values = CLIENT._gradio_input_data(
+                {"components": components},
+                {"inputs": [1, 2, 3, 4, 5]},
+                Path(audio.name),
+                "/tmp/uploaded.mp3",
+                "unknown/model",
+                "fr",
+                True,
+                "cpu",
+                False,
+                None,
+            )
+
+        self.assertEqual(values[1:], ["default-model", "Automatic Detection", "cuda", "unchanged"])
+
+    def test_missing_component_ids_preserve_input_positions(self):
+        with tempfile.NamedTemporaryFile(suffix=".mp3") as audio:
+            values = CLIENT._gradio_input_data(
+                {"components": [{"id": 1, "type": "file", "props": {}}]},
+                {"inputs": [1, 99]},
+                Path(audio.name),
+                "/tmp/uploaded.mp3",
+                None,
+                None,
+                False,
+                "cpu",
+                False,
+                None,
+            )
+
+        self.assertEqual(len(values), 2)
+        self.assertEqual(values[1], None)
+
+    def test_rejects_transcription_dependency_without_file_input(self):
+        with self.assertRaisesRegex(CLIENT.WhisperWebUIError, "no file input"):
+            CLIENT._gradio_input_data(
+                {"components": [{"id": 1, "type": "dropdown", "props": {}}]},
+                {"inputs": [1]},
+                Path("audio.mp3"),
+                "/tmp/uploaded.mp3",
+                None,
+                None,
+                False,
+                "cpu",
+                False,
+                None,
+            )
+
+    def test_dependency_discovery_rejects_unmatched_operations(self):
+        with self.assertRaisesRegex(CLIENT.WhisperWebUIError, "Could not find"):
+            CLIENT._find_transcription_dependency({
+                "dependencies": [{"api_name": "download_file"}]
+            })
+
+    def test_rejects_failed_or_empty_gradio_events(self):
+        with self.assertRaisesRegex(CLIENT.WhisperWebUIError, "transcription failed"):
+            CLIENT._last_sse_result([{
+                "msg": "process_completed",
+                "output": {"success": False, "error": "invalid audio"},
+            }])
+        with self.assertRaisesRegex(CLIENT.WhisperWebUIError, "no transcription result"):
+            CLIENT._last_sse_result([])
+
 
 if __name__ == "__main__":
     unittest.main()
