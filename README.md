@@ -88,9 +88,15 @@ notes on version history can be found on the [version history](https://stretchie
 
 the codename for this project was chosen as "wallace-thrasher", as it is an alias used in the original alex trebek call on lpc 7. from there, it was a natural decision to then call the web app "stretchie".
 
+### 🏠 Run locally 🏠
+
+Run `docker compose up -d website` to install the Ruby dependencies, build the site in production mode, and serve it locally. The first startup can take a while and requires network access. Run `docker compose logs -f website` to follow the build, then `docker compose port website 4000` to find its automatically assigned localhost port. Open that address in a browser. Recreate the service to rebuild after changing site files: `docker compose up -d --force-recreate website`. Stop it with `docker compose down`.
+
+When running from a Git worktree, Git history may be inaccessible inside the container; sitemap dates then use source file modification times instead.
+
 ### 🧪 Testing 🧪
 
-Run the unit tests with `npm test`. For browser tests, first build the production site from `jekyll/` with `JEKYLL_ENV=production bundle exec jekyll build`, then run `docker compose --profile e2e run --rm playwright`. The Playwright container serves the generated `jekyll/_site/` locally while the tests run.
+Run the unit tests with `npm test` or `docker compose run --rm tests`. For browser tests, first build the production site from `jekyll/` with `JEKYLL_ENV=production bundle exec jekyll build`, or start the website service above and wait for its build to complete. Then run `docker compose --profile e2e run --rm playwright`. The Playwright container serves the generated `jekyll/_site/` locally while the tests run.
 
 For the Python wiki scrape, compare, report, snapshot, and merge tool, run `python3 -m unittest -v python/test_wiki_scrape_and_merge.py`. The runbook in `runbooks/2026-12-01-wiki-rust-migration-assessment.md` documents the Rust migration evaluation and compatibility contract.
 
