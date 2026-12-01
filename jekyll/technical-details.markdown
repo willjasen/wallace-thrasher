@@ -78,6 +78,8 @@ the same file is exposed through a read-only browser API. the API downloads and 
 
 the keys of `USB_Directory` and `USB_Filename` refer to the respective directory and filename of the mp3 that resides on a "LPC Ultimate Session Bundle" usb drive that are occasionally available for sale via [lpc's website](http://longmontpotioncastle.com/). these two pieces of data are used to play audio, if the files from the usb collection are uploaded.
 
+the LPC USB file resolver uses a Rust WebAssembly module to select exact, normalized, or uniquely matching punctuation-insensitive paths. its JavaScript bindings retain browser-native Unicode normalization and load the module before making the USB collection available to the player. the compiled module is checked in so normal Jekyll and Netlify builds do not need Rust.
+
 ### 🛠️ Building 🛠️
 
 to install the project's dependencies, ensure Ruby is installed, then install its necessary gems by running: `bundle install; bundle update;`
@@ -85,6 +87,17 @@ to install the project's dependencies, ensure Ruby is installed, then install it
 to create the default indexable production build, install the pinned docfind CLI and run the build command from the `jekyll` directory: `sh scripts/install-docfind.sh && DOCFIND_BIN="$HOME/.local/bin/docfind" JEKYLL_ENV=production bundle exec jekyll build`
 
 when the LPC USB collection is available locally, the build can also verify that every catalog album directory and track filename matches the USB files. set `LPC_USB_ROOT` to the USB collection's root before building, for example: `LPC_USB_ROOT="/path/to/LPC USB" JEKYLL_ENV=production bundle exec jekyll build`.
+
+after changing the Rust resolver, regenerate its checked-in WebAssembly asset from the repository root:
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo test --locked --manifest-path rust/lpc-file-resolver/Cargo.toml
+cargo build --locked --release --target wasm32-unknown-unknown --manifest-path rust/lpc-file-resolver/Cargo.toml
+cp rust/lpc-file-resolver/target/wasm32-unknown-unknown/release/lpc_file_resolver.wasm jekyll/assets/wasm/lpc-file-resolver.wasm
+```
+
+run `npm test` for the JavaScript/WASM compatibility tests and the Playwright suite after a production build for browser integration coverage.
 
 to build the site with the shared browser-rendered track viewer instead of fully rendered track HTML, run: `JEKYLL_ENV=production INDEXABLE=false bundle exec jekyll build`
 

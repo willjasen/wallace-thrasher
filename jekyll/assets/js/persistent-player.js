@@ -178,6 +178,7 @@
     async loadTrack(albumUsbDir, usbFilename) {
       if (!cachedHandle) return false;
       try {
+        await window.LpcFileResolver.ready();
         const perm = await cachedHandle.queryPermission({ mode: 'read' });
         let handle = cachedHandle;
         if (perm !== 'granted') {
@@ -208,6 +209,7 @@
     async traverseAll() {
       if (!cachedHandle) return false;
       try {
+        await window.LpcFileResolver.ready();
         const perm = await cachedHandle.queryPermission({ mode: 'read' });
         if (perm !== 'granted') return false;
         window.fileMap = {};
@@ -287,6 +289,7 @@
     if (!('showDirectoryPicker' in window)) return;
     try {
       const dirHandle = await window.showDirectoryPicker({ mode: 'read', startIn: 'music' });
+      await window.LpcFileResolver.ready();
       await storeHandle(dirHandle);
       cachedHandle = dirHandle;
       window.fileMap = {};
@@ -309,6 +312,7 @@
     try {
       const perm = await h.queryPermission({ mode: 'read' });
       if (perm === 'granted') {
+        await window.LpcFileResolver.ready();
         await traverseDir(h, 'LPC USB');
         markLoaded();
         document.dispatchEvent(new CustomEvent('lpc-loaded'));
