@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import ipaddress
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -20,6 +21,22 @@ DEFAULT_ANALYSIS_ROOT = REPO_ROOT / "analysis" / "whisper-webui"
 
 
 def whisper_health(url: str) -> dict[str, Any]:
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("expected an HTTP(S) URL without credentials")
+        _ = parsed.port
+        host = parsed.hostname
+        if host.lower() in {"localhost", "localhost.localdomain"}:
+            raise ValueError("loopback hosts are not allowed")
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            address = None
+        if address is not None and (address.is_private or address.is_loopback or address.is_link_local or address.is_reserved):
+            raise ValueError("private and reserved IP addresses are not allowed")
+    except ValueError:
+        return {"online": False, "url": url, "transcription_api": False, "models": []}
     endpoint = url.rstrip("/") + "/gradio_api/info"
     try:
         with urllib.request.urlopen(endpoint, timeout=3) as response:

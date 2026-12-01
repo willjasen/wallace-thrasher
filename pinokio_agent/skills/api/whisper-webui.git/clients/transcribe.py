@@ -13,6 +13,7 @@ import secrets
 import ssl
 import sys
 import time
+import ipaddress
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -26,6 +27,11 @@ SECRET_KEYS = ("token", "password", "authorization", "cookie", "api_key")
 
 class WhisperWebUIError(RuntimeError):
     pass
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 class HttpClient:
@@ -46,6 +52,7 @@ class HttpClient:
                 "WHISPER_WEBUI_PASSWORD instead"
             )
         self.base_url = urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path.rstrip("/"), "", ""))
+        self._base_origin = (parsed.scheme.lower(), parsed.hostname.lower(), parsed.port or (443 if parsed.scheme == "https" else 80))
         self.username = username
         self.password = password or ""
         self.timeout = timeout
@@ -93,7 +100,27 @@ class HttpClient:
     def get_external(self, url: str) -> bytes:
         if url.startswith("/"):
             url = self.url(url)
-        status, body, _ = self.request_bytes("GET", url)
+        parsed = urllib.parse.urlsplit(url)
+        try:
+            port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        except ValueError as exc:
+            raise WhisperWebUIError("Whisper-WebUI returned an invalid output URL") from exc
+        origin = (parsed.scheme.lower(), (parsed.hostname or "").lower(), port)
+        if (parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname
+                or parsed.username is not None or parsed.password is not None
+                or origin != self._base_origin):
+            raise WhisperWebUIError("Whisper-WebUI returned an output URL outside the configured server")
+        request = urllib.request.Request(url, headers={"Accept": "application/json"})
+        opener = urllib.request.build_opener(_NoRedirectHandler())
+        try:
+            with opener.open(request, timeout=self.timeout) as response:
+                status, body = response.status, response.read()
+        except urllib.error.HTTPError as exc:
+            if 300 <= exc.code < 400:
+                raise WhisperWebUIError("Whisper-WebUI output download redirected; refusing unsafe destination") from exc
+            status, body = exc.code, exc.read()
+        except OSError as exc:
+            raise WhisperWebUIError(f"Could not download Whisper-WebUI output: {exc}") from exc
         if not 200 <= status < 300:
             raise WhisperWebUIError(f"Whisper-WebUI output download failed with HTTP {status}")
         return body
