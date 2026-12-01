@@ -94,6 +94,8 @@ Run the unit tests with `npm test`. For browser tests, first build the productio
 
 For the Python wiki scrape, compare, report, snapshot, and merge tool, run `python3 -m unittest -v python/test_wiki_scrape_and_merge.py`. The runbook in `runbooks/2026-12-01-wiki-rust-migration-assessment.md` documents the Rust migration evaluation and compatibility contract.
 
+The Rust implementation is built with `cargo build --manifest-path rust/wiki-tool/Cargo.toml --release`. When built, `python/wiki_scrape_and_merge.py` automatically executes the Rust binary. Set `WIKI_TOOL_PYTHON=1` to use the Python fallback explicitly. Build and test the Rust tool with `cargo test --manifest-path rust/wiki-tool/Cargo.toml`.
+
 ### ☎️ Call Us! ☎️
 
 if you'd like to speak further with the bangkok sod center, visit [stretchie.net](https://stretchie.net/about/?call=open) and use the **call** button in the bottom-left corner to call through your web browser. the microphone for this feature stays muted.
