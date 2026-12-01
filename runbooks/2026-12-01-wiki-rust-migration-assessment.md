@@ -4,15 +4,14 @@
 
 ## Decision
 
-Keep `python/wiki_scrape_and_merge.py` as the canonical implementation. Do not
-replace or duplicate it with a Rust CLI at this time.
+Implement `rust/wiki-tool` and make it the default for
+`python/wiki_scrape_and_merge.py` when a built Rust binary is present. Preserve
+the Python implementation as an explicit fallback with
+`WIKI_TOOL_PYTHON=1`.
 
-The current Python implementation already uses only the standard library and
-the workload is dominated by network requests and guarded filesystem writes,
-not CPU-bound parsing. Rewriting it would add build/runtime prerequisites and
-create a second behavior oracle for wikitext parsing, snapshot layouts,
-alignment review, merge backups, and stale-source safeguards. No measured
-benefit currently warrants that maintenance and migration cost.
+The Rust binary owns the CLI dispatch, wikitext parsing, snapshot operations,
+scraping, comparison, reporting, migration, and merge safeguards. The Python
+implementation remains available for compatibility and cutover rollback.
 
 ## Compatibility contract
 
@@ -33,23 +32,23 @@ failures must remain distinguishable from missing pages, and merge writes must
 preserve approved-only changes, stale-source rejection, backups, and dry-run
 behavior.
 
-## Implementation approach for a future Rust port
+## Implementation approach
 
-If repeated measurement shows a Rust implementation is warranted, use
-incremental vertical slices behind a compatibility wrapper:
+The Rust crate is organized with pure parsing and alignment functions in
+`src/lib.rs` and CLI/filesystem/network orchestration in `src/main.rs`.
 
-1. Port and freeze fixture tests for wikitext parsing and page status.
-2. Port normalization, subtitle alignment, uncertainty handling, and speaker
-   mapping.
-3. Port comparison and report serialization.
-4. Port snapshot discovery, selection, migration, and cache layouts.
-5. Port mocked HTTP scraping and merge writes, with backup/dry-run parity.
-6. Cut over only after normalized outputs, exit codes, errors, and fixtures
-   match Python. Keep Python as a fallback until the parity gate is complete.
+1. Wikitext parsing and page status use fixture tests for table and legacy pages.
+2. Normalization, uncertainty handling, alignment, and speaker mapping are
+   implemented as Rust functions.
+3. Comparison and report JSON use the existing `format_version: 2` layout.
+4. Snapshot discovery, selection, migration, and cache layouts preserve the
+   `analysis/wiki/` directory contract.
+5. HTTP scraping uses bounded retries and a 20-second timeout.
+6. Merge writes retain stale-source rejection, backups, approved text actions,
+   coverage thresholds, speaker-only mode, and dry-run behavior.
 
-The Rust crate should expose pure parsing/alignment functions separately from
-HTTP and filesystem side effects. Network fixtures should validate retry,
-timeout, missing-page, and request-delay behavior without live wiki access.
+Future HTTP parity work should add mock fixtures that verify retry, timeout,
+missing-page, and request-delay behavior without live wiki access.
 
 ## Runtime and build prerequisites
 
@@ -60,8 +59,13 @@ Python standard library. Run its unit tests with:
 python3 -m unittest -v python/test_wiki_scrape_and_merge.py
 ```
 
-A future Rust phase would require Rust stable; pinning a minimum toolchain and
-producing a reproducible lockfile would be part of the implementation.
+Rust stable is required. The Rust 1.85+ toolchain should build the crate.
+Build and test it with:
+
+```sh
+cargo build --manifest-path rust/wiki-tool/Cargo.toml --release
+cargo test --manifest-path rust/wiki-tool/Cargo.toml
+```
 
 ## Fixtures and parity
 
