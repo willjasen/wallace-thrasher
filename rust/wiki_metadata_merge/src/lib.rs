@@ -13,6 +13,10 @@ pub struct MetadataRecord {
     pub kind: Option<String>,
 }
 
+pub type TrackAssociations = HashMap<(String, String), BTreeSet<String>>;
+pub type AssociationStats = BTreeMap<String, usize>;
+pub type AssociationBuild = (TrackAssociations, TrackAssociations, AssociationStats);
+
 impl MetadataRecord {
     pub fn new(name: impl Into<String>) -> Self {
         Self {
@@ -211,14 +215,16 @@ pub fn parse_aliases(source: &str) -> BTreeMap<String, MetadataRecord> {
 }
 
 pub fn parse_organizations(source: &str) -> BTreeMap<String, MetadataRecord> {
+    static HEADING: OnceLock<Regex> = OnceLock::new();
+    static AKA: OnceLock<Regex> = OnceLock::new();
+    let heading_pattern =
+        HEADING.get_or_init(|| Regex::new(r"(?i)^===\s*(.*?)\s*===\s*$").unwrap());
+    let aka_pattern = AKA.get_or_init(|| Regex::new(r"(?i)\s+a\.?k\.?a\.?.*$").unwrap());
     let body = section(source, "Organizations", Some("Organizations by album"));
     let mut records = BTreeMap::new();
     let mut kind: Option<String> = None;
     for line in body.lines() {
-        if let Some(capture) = Regex::new(r"(?i)^===\s*(.*?)\s*===\s*$")
-            .unwrap()
-            .captures(line)
-        {
+        if let Some(capture) = heading_pattern.captures(line) {
             let label = normalize_name(&capture[1]);
             kind = if label == "real world" {
                 Some("real-world".to_string())
@@ -260,11 +266,7 @@ pub fn parse_organizations(source: &str) -> BTreeMap<String, MetadataRecord> {
         if key.is_some() {
             continue;
         }
-        let cleaned = Regex::new(r"(?i)\s+a\.?k\.?a\.?.*$")
-            .unwrap()
-            .replace(name, "")
-            .trim()
-            .to_string();
+        let cleaned = aka_pattern.replace(name, "").trim().to_string();
         let key = normalize_name(&cleaned);
         if !key.is_empty() {
             records.insert(
@@ -324,23 +326,23 @@ pub fn parse_track_usage(
     section_name: &str,
     records: &BTreeMap<String, MetadataRecord>,
 ) -> HashMap<(String, String), BTreeSet<String>> {
+    static HEADING: OnceLock<Regex> = OnceLock::new();
+    static NUMBERED_TRACK: OnceLock<Regex> = OnceLock::new();
+    let heading_pattern =
+        HEADING.get_or_init(|| Regex::new(r"(?i)^===\s*(.*?)\s*===\s*$").unwrap());
+    let track_pattern =
+        NUMBERED_TRACK.get_or_init(|| Regex::new(r#"(?i)^\s*\d+\.\s*"?\[\[([^\]|]+)"#).unwrap());
     let body = section(source, section_name, Some("Just a big list"));
     let mut usage: HashMap<(String, String), BTreeSet<String>> = HashMap::new();
     let mut album_slug: Option<String> = None;
     let mut track_title: Option<String> = None;
     for line in body.lines() {
-        if let Some(capture) = Regex::new(r"(?i)^===\s*(.*?)\s*===\s*$")
-            .unwrap()
-            .captures(line)
-        {
+        if let Some(capture) = heading_pattern.captures(line) {
             album_slug = album_slug_for_wiki_title(&capture[1]);
             track_title = None;
             continue;
         }
-        if let Some(capture) = Regex::new(r#"(?i)^\s*\d+\.\s*"?\[\[([^\]|]+)"#)
-            .unwrap()
-            .captures(line)
-        {
+        if let Some(capture) = track_pattern.captures(line) {
             track_title = Some(capture[1].trim().to_string());
             continue;
         }
@@ -378,22 +380,34 @@ pub fn alias_matches(record: &MetadataRecord, all_text: &str, lpc_text: &str) ->
     if words.is_empty() || name.len() < 3 {
         return false;
     }
-    let text = format!("{lpc_text} {all_text}");
-    for prefix in [
-        "this is ",
-        "my name is ",
-        "name is ",
-        "call me ",
-        "i am ",
-        "i m ",
-        "speaking ",
-        "it s ",
-    ] {
-        for part in text.match_indices(prefix) {
-            let tail = &text[part.0 + prefix.len()..];
-            let tail_words: Vec<&str> = tail.split_whitespace().take(3).collect();
-            if tail_words.iter().any(|word| *word == name) {
-                return true;
+    let text = if lpc_text.is_empty() {
+        all_text
+    } else {
+        lpc_text
+    };
+    let words: Vec<&str> = text.split_whitespace().collect();
+    for (index, word) in words.iter().enumerate() {
+        if *word != name {
+            continue;
+        }
+        for prefix in [
+            "this is",
+            "my name is",
+            "name is",
+            "call me",
+            "i am",
+            "i m",
+            "speaking",
+            "it s",
+        ] {
+            let prefix: Vec<&str> = prefix.split_whitespace().collect();
+            for gap in 0..=2 {
+                if index >= prefix.len() + gap {
+                    let start = index - prefix.len() - gap;
+                    if words[start..start + prefix.len()] == prefix {
+                        return true;
+                    }
+                }
             }
         }
     }
@@ -673,11 +687,7 @@ pub fn build_associations(
     alias_usage: &HashMap<(String, String), BTreeSet<String>>,
     organization_usage: &HashMap<(String, String), BTreeSet<String>>,
     project_root: &std::path::Path,
-) -> (
-    HashMap<(String, String), BTreeSet<String>>,
-    HashMap<(String, String), BTreeSet<String>>,
-    BTreeMap<String, usize>,
-) {
+) -> Result<AssociationBuild, String> {
     let (albums, track_indexes) = track_lookup(data);
     let mut alias_associations: HashMap<(String, String), BTreeSet<String>> = HashMap::new();
     let mut organization_associations: HashMap<(String, String), BTreeSet<String>> = HashMap::new();
@@ -726,27 +736,39 @@ pub fn build_associations(
                     .unwrap_or("");
                 let mut all_lines = Vec::new();
                 let mut lpc_lines = Vec::new();
-                if !relative.is_empty() {
-                    let path = project_root.join(relative);
-                    if let Ok(text) = std::fs::read_to_string(path) {
-                        if let Ok(entries) = serde_json::from_str::<Vec<Value>>(&text) {
-                            for entry in entries {
-                                let spoken =
-                                    entry.get("Text").and_then(Value::as_str).unwrap_or("");
-                                let spoken = normalize_name(spoken);
-                                if spoken.is_empty() {
-                                    continue;
-                                }
-                                all_lines.push(spoken.clone());
-                                if entry
-                                    .get("Speaker")
-                                    .and_then(Value::as_str)
-                                    .unwrap_or("")
-                                    .eq_ignore_ascii_case("lpc")
-                                {
-                                    lpc_lines.push(spoken);
-                                }
-                            }
+                let relative_path = std::path::Path::new(relative);
+                let components: Vec<_> = relative_path.components().collect();
+                if components.len() != 1
+                    || !matches!(components.first(), Some(std::path::Component::Normal(_)))
+                {
+                    return Err(format!(
+                        "Track JSON path escapes its album directory: {relative:?}"
+                    ));
+                }
+                let path = project_root
+                    .join("jekyll/assets/json")
+                    .join(album_slug)
+                    .join(relative_path);
+                if path.exists() {
+                    let text = std::fs::read_to_string(&path)
+                        .map_err(|error| format!("could not read {}: {error}", path.display()))?;
+                    let entries: Vec<Value> = serde_json::from_str(&text).map_err(|error| {
+                        format!("invalid track JSON {}: {error}", path.display())
+                    })?;
+                    for entry in entries {
+                        let spoken = entry.get("Text").and_then(Value::as_str).unwrap_or("");
+                        let spoken = normalize_name(spoken);
+                        if spoken.is_empty() {
+                            continue;
+                        }
+                        all_lines.push(spoken.clone());
+                        if entry
+                            .get("Speaker")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .eq_ignore_ascii_case("lpc")
+                        {
+                            lpc_lines.push(spoken);
                         }
                     }
                 }
@@ -846,7 +868,7 @@ pub fn build_associations(
         "organization_track_associations".to_string(),
         organization_associations.values().map(BTreeSet::len).sum(),
     );
-    (alias_associations, organization_associations, stats)
+    Ok((alias_associations, organization_associations, stats))
 }
 
 #[cfg(test)]
@@ -1007,6 +1029,68 @@ Best Surfaces, the Bart Hacker Coalition, UPS.
     }
 
     #[test]
+    fn association_matching_reads_album_json_and_uses_lpc_introductions() {
+        let root = tempfile::tempdir().unwrap();
+        let track_dir = root.path().join("jekyll/assets/json/album");
+        fs::create_dir_all(&track_dir).unwrap();
+        fs::write(
+            track_dir.join("track.json"),
+            r#"[{"Speaker":"Caller","Text":"This is Bert"},{"Speaker":"LPC","Text":"How are you?"}]"#,
+        )
+        .unwrap();
+        let data = serde_json::json!({
+            "Albums": [{
+                "Album_Slug": "album",
+                "Tracks": [{
+                    "Track_Slug": "sample",
+                    "Track_Title": "Sample Call",
+                    "Track_JSONPath": "track.json"
+                }]
+            }]
+        });
+        let aliases = BTreeMap::from([(
+            "bert".to_string(),
+            MetadataRecord {
+                name: "Bert".to_string(),
+                albums: BTreeSet::from(["album".to_string()]),
+                kind: None,
+            },
+        )]);
+        let (found, _, _) = build_associations(
+            &data,
+            &aliases,
+            &BTreeMap::new(),
+            &HashMap::new(),
+            &HashMap::new(),
+            root.path(),
+        )
+        .unwrap();
+        assert!(
+            found.is_empty(),
+            "non-LPC speech must not qualify when LPC speech exists"
+        );
+
+        fs::write(
+            track_dir.join("track.json"),
+            r#"[{"Speaker":"LPC","Text":"Hey, this is Bert"}]"#,
+        )
+        .unwrap();
+        let (found, _, _) = build_associations(
+            &data,
+            &aliases,
+            &BTreeMap::new(),
+            &HashMap::new(),
+            &HashMap::new(),
+            root.path(),
+        )
+        .unwrap();
+        assert_eq!(
+            found[&("album".to_string(), "sample".to_string())],
+            BTreeSet::from(["bert".to_string()])
+        );
+    }
+
+    #[test]
     fn fixture_results_match_python_parser() {
         let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let root = manifest.join("../..").canonicalize().unwrap();
@@ -1081,5 +1165,132 @@ print(json.dumps({
         .unwrap();
         assert_eq!(python["aliases"], rust_aliases_json);
         assert_eq!(python["organizations"], rust_organizations_json);
+    }
+
+    #[test]
+    fn fixture_associations_and_generated_metadata_match_python() {
+        let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let root = manifest.join("../..").canonicalize().unwrap();
+        let aliases_source =
+            fs::read_to_string(manifest.join("tests/fixtures/aliases.txt")).unwrap();
+        let organizations_source =
+            fs::read_to_string(manifest.join("tests/fixtures/organizations.txt")).unwrap();
+        let fixture = serde_json::json!({
+            "data": {
+                "Albums": [
+                    {"Album_Slug":"longmont-potion-castle-4","Tracks":[
+                        {"Track_Slug":"intro","Track_Title":"Intro","Track_JSONPath":"a.json"}
+                    ]},
+                    {"Album_Slug":"longmont-potion-castle-11","Tracks":[
+                        {"Track_Slug":"helicopter-cannon","Track_Title":"Helicopter Cannon","Track_JSONPath":"b.json"}
+                    ]},
+                    {"Album_Slug":"tour-line-live","Tracks":[
+                        {"Track_Slug":"line-one","Track_Title":"Line One","Track_JSONPath":"c.json"}
+                    ]},
+                    {"Album_Slug":"longmont-potion-castle-iii","Tracks":[
+                        {"Track_Slug":"underbakke-associates","Track_Title":"Underbakke & Associates","Track_JSONPath":"d.json"}
+                    ]}
+                ]
+            },
+            "transcripts": {
+                "longmont-potion-castle-4":{"a.json":[{"Speaker":"Caller","Text":"The real Bart Hacker called."}]},
+                "longmont-potion-castle-11":{"b.json":[{"Speaker":"LPC","Text":"This is Bill Murray."}]},
+                "tour-line-live":{"c.json":[{"Speaker":"LPC","Text":"AT&T is on the line."}]},
+                "longmont-potion-castle-iii":{"d.json":[]}
+            }
+        });
+        let temp = tempfile::tempdir().unwrap();
+        for (album, tracks) in fixture["transcripts"].as_object().unwrap() {
+            let directory = temp.path().join("jekyll/assets/json").join(album);
+            fs::create_dir_all(&directory).unwrap();
+            for (file, entries) in tracks.as_object().unwrap() {
+                fs::write(directory.join(file), serde_json::to_vec(entries).unwrap()).unwrap();
+            }
+        }
+
+        let aliases = parse_aliases(&aliases_source);
+        let organizations = parse_organizations(&organizations_source);
+        let alias_usage = parse_track_usage(&aliases_source, "Alias usage by album", &aliases);
+        let organization_usage = parse_track_usage(
+            &organizations_source,
+            "Organizations by album",
+            &organizations,
+        );
+        let mut rust_data = fixture["data"].clone();
+        let (alias_matches, organization_matches, association_stats) = build_associations(
+            &rust_data,
+            &aliases,
+            &organizations,
+            &alias_usage,
+            &organization_usage,
+            temp.path(),
+        )
+        .unwrap();
+        let merge_stats = merge_metadata(
+            &mut rust_data,
+            &aliases,
+            &organizations,
+            &alias_matches,
+            &organization_matches,
+        );
+
+        let script = r#"
+import importlib.util, json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+sys.path.insert(0, str(root / "python"))
+spec = importlib.util.spec_from_file_location("wiki_metadata_merge", root / "python/wiki_metadata_merge.py")
+module = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = module
+spec.loader.exec_module(module)
+fixture = json.load(sys.stdin)
+module.wiki.load_track_json = lambda album, path: fixture["transcripts"].get(album, {}).get(path)
+aliases_source = pathlib.Path(sys.argv[2]).read_text()
+organizations_source = pathlib.Path(sys.argv[3]).read_text()
+aliases = module.parse_aliases(aliases_source)
+organizations = module.parse_organizations(organizations_source)
+alias_usage = module.parse_track_usage(aliases_source, "Alias usage by album", aliases)
+organization_usage = module.parse_track_usage(organizations_source, "Organizations by album", organizations)
+alias_matches, organization_matches, association_stats = module.build_associations(
+    fixture["data"], aliases, organizations, alias_usage, organization_usage
+)
+merge_stats = module.merge_metadata(
+    fixture["data"], aliases, organizations, alias_matches, organization_matches
+)
+print(json.dumps({
+    "data": fixture["data"],
+    "association_stats": association_stats,
+    "merge_stats": merge_stats,
+}))
+"#;
+        let mut child = std::process::Command::new("python3")
+            .arg("-c")
+            .arg(script)
+            .arg(&root)
+            .arg(manifest.join("tests/fixtures/aliases.txt"))
+            .arg(manifest.join("tests/fixtures/organizations.txt"))
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        serde_json::to_writer(child.stdin.as_mut().unwrap(), &fixture).unwrap();
+        drop(child.stdin.take());
+        let output = child.wait_with_output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let python: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let rust = serde_json::json!({
+            "data": rust_data,
+            "association_stats": association_stats,
+            "merge_stats": {
+                "aliases_added": merge_stats.0,
+                "establishments_added": merge_stats.1,
+                "tracks_changed": merge_stats.2,
+            },
+        });
+        assert_eq!(python, rust);
     }
 }

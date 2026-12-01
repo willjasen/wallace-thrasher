@@ -15,32 +15,46 @@ const ALIASES_PAGE: &str = "The Many Names of LPC";
 const ORGANIZATIONS_PAGE: &str = "The Many Organizations of LPC";
 
 fn fetch_wikitext(title: &str) -> Result<Option<String>, String> {
-    let output = process::Command::new("curl")
-        .args([
-            "--fail",
-            "--silent",
-            "--show-error",
-            "--max-time",
-            "20",
-            "--get",
-        ])
-        .arg(WIKI_API)
-        .args(["--data-urlencode", "action=query"])
-        .args(["--data-urlencode", "prop=revisions"])
-        .args(["--data-urlencode", "rvprop=ids|timestamp|content"])
-        .args(["--data-urlencode", "rvslots=main"])
-        .args(["--data-urlencode", &format!("titles={title}")])
-        .args(["--data-urlencode", "format=json"])
-        .args(["--data-urlencode", "formatversion=2"])
-        .output()
-        .map_err(|error| format!("wiki request failed: {error}"))?;
-    if !output.status.success() {
-        return Err(format!(
-            "wiki request failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
+    let mut last_error = String::new();
+    let mut data = None;
+    for attempt in 0..3 {
+        let output = process::Command::new("curl")
+            .args([
+                "--fail",
+                "--silent",
+                "--show-error",
+                "--max-time",
+                "20",
+                "--get",
+            ])
+            .arg(WIKI_API)
+            .args(["--data-urlencode", "action=query"])
+            .args(["--data-urlencode", "prop=revisions"])
+            .args(["--data-urlencode", "rvprop=ids|timestamp|content"])
+            .args(["--data-urlencode", "rvslots=main"])
+            .args(["--data-urlencode", &format!("titles={title}")])
+            .args(["--data-urlencode", "format=json"])
+            .args(["--data-urlencode", "formatversion=2"])
+            .output()
+            .map_err(|error| format!("wiki request failed: {error}"))?;
+        if !output.status.success() {
+            last_error = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        } else {
+            match serde_json::from_slice::<Value>(&output.stdout) {
+                Ok(response) => {
+                    data = Some(response);
+                    break;
+                }
+                Err(error) => last_error = error.to_string(),
+            }
+        }
+        if attempt < 2 {
+            std::thread::sleep(std::time::Duration::from_millis(
+                1500 * (attempt as u64 + 1),
+            ));
+        }
     }
-    let data: Value = serde_json::from_slice(&output.stdout).map_err(|error| error.to_string())?;
+    let data = data.ok_or_else(|| format!("wiki request failed after 3 attempts: {last_error}"))?;
     let Some(pages) = data.pointer("/query/pages").and_then(Value::as_array) else {
         return Ok(None);
     };
@@ -85,10 +99,17 @@ fn atomic_write(path: &Path, data: &Value) -> Result<(), String> {
             .unwrap_or("data.json"),
         timestamp
     ));
-    let mut file = fs::File::create(&temp).map_err(|error| error.to_string())?;
-    serde_json::to_writer_pretty(&mut file, data).map_err(|error| error.to_string())?;
-    writeln!(file).map_err(|error| error.to_string())?;
-    fs::rename(temp, path).map_err(|error| error.to_string())
+    let result = (|| {
+        let mut file = fs::File::create(&temp).map_err(|error| error.to_string())?;
+        serde_json::to_writer_pretty(&mut file, data).map_err(|error| error.to_string())?;
+        writeln!(file).map_err(|error| error.to_string())?;
+        drop(file);
+        fs::rename(&temp, path).map_err(|error| error.to_string())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
 }
 
 fn usage() -> &'static str {
@@ -105,12 +126,30 @@ fn main() {
     }
 
     let root = project_root();
-    let aliases_page = fetch_wikitext(ALIASES_PAGE);
-    let organizations_page = fetch_wikitext(ORGANIZATIONS_PAGE);
-    let (aliases_page, organizations_page) = match (aliases_page, organizations_page) {
-        (Ok(Some(aliases)), Ok(Some(organizations))) => (aliases, organizations),
-        _ => {
-            eprintln!("required wiki metadata pages were not found");
+    if args.len() != 1 || (!dry_run && !write) {
+        eprintln!("{}", usage());
+        process::exit(2);
+    }
+
+    let aliases_page = match fetch_wikitext(ALIASES_PAGE) {
+        Ok(Some(page)) => page,
+        Ok(None) => {
+            eprintln!("required wiki metadata page was not found: {ALIASES_PAGE}");
+            process::exit(1);
+        }
+        Err(error) => {
+            eprintln!("{error}");
+            process::exit(1);
+        }
+    };
+    let organizations_page = match fetch_wikitext(ORGANIZATIONS_PAGE) {
+        Ok(Some(page)) => page,
+        Ok(None) => {
+            eprintln!("required wiki metadata page was not found: {ORGANIZATIONS_PAGE}");
+            process::exit(1);
+        }
+        Err(error) => {
+            eprintln!("{error}");
             process::exit(1);
         }
     };
@@ -134,15 +173,25 @@ fn main() {
             process::exit(1);
         }
     };
+    if !data.is_object() || !data.get("Albums").is_some_and(Value::is_array) {
+        eprintln!("{} must contain an 'Albums' list.", path.display());
+        process::exit(1);
+    }
 
-    let (alias_matches, organization_matches, association_stats) = build_associations(
+    let (alias_matches, organization_matches, association_stats) = match build_associations(
         &data,
         &aliases,
         &organizations,
         &alias_usage,
         &organization_usage,
         &root,
-    );
+    ) {
+        Ok(result) => result,
+        Err(error) => {
+            eprintln!("{error}");
+            process::exit(1);
+        }
+    };
     let (aliases_added, establishments_added, tracks_changed) = merge_metadata(
         &mut data,
         &aliases,
@@ -197,5 +246,23 @@ fn main() {
             "Updated {}",
             path.strip_prefix(&root).unwrap_or(&path).display()
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn atomic_write_replaces_json_without_leaving_temp_files() {
+        let directory = tempfile::tempdir().unwrap();
+        let target = directory.path().join("data.json");
+        atomic_write(&target, &serde_json::json!({"version": 1})).unwrap();
+        atomic_write(&target, &serde_json::json!({"version": 2})).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&fs::read(&target).unwrap()).unwrap(),
+            serde_json::json!({"version": 2})
+        );
+        assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
     }
 }

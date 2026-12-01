@@ -2,8 +2,8 @@
 
 This is an opt-in Rust implementation of `python/wiki_metadata_merge.py`.
 It implements the Python CLI's `--dry-run` and `--write` behavior and shared
-classification concepts. Python remains the reference implementation until
-fixture and full live-dataset parity are demonstrated.
+classification concepts. Python remains the reference implementation.
+Tracking: [issue #255](https://github.com/willjasen/wallace-thrasher/issues/255).
 
 ## Prerequisites
 
@@ -32,17 +32,19 @@ python3 -m unittest python/test_wiki_metadata_merge.py
 ```
 
 The Rust fixture suite covers wiki parsing, organization classification,
-explicit album/track usage, matching, and merge behavior. The fixture parity
-test compares Rust parser output with the Python parser.
+explicit album/track usage, transcript loading, matching, atomic writes, and
+merge behavior. Cross-language fixture tests compare both parser output and
+generated metadata against the Python implementation.
 
 ## Compatibility decision
 
-Keep both implementations alongside each other initially. The fixture suite
-matches the Python parser, but the first live-dataset dry run differed
-materially from Python (Rust reported 47 alias-track associations versus
-Python's 391). The difference makes this port not replacement-ready.
+Keep both implementations alongside each other initially. An initial live
+dataset mismatch traced to reading transcript files from the wrong directory.
+After correcting the path, the live dry-run report matched Python across all
+counters, including all 13 report values, 391 alias-track associations, and
+160 organization-track associations.
 
 The Rust tool does not provide enough demonstrated benefit for this
 low-frequency offline import to justify replacing the Python script. Reevaluate
-only after root-cause parity work and repeated representative live-workload
-timings show Rust is materially faster or easier to operate.
+only if repeated representative live-workload timings show Rust is materially
+faster or easier to operate.
