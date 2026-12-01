@@ -99,6 +99,12 @@ Run `docker compose up -d website` to install the Ruby dependencies, build the s
 
 When running from a Git worktree, Git history may be inaccessible inside the container; sitemap dates then use source file modification times instead.
 
+The wiki metadata merger has a Python reference implementation and an opt-in
+Rust implementation. Run `python3 -m unittest python/test_wiki_metadata_merge.py`
+and `cargo test --manifest-path rust/wiki_metadata_merge/Cargo.toml` to verify
+fixture and cross-language parity. Usage details are in
+[`rust/wiki_metadata_merge/README.md`](rust/wiki_metadata_merge/README.md).
+
 ### ☎️ Call Us! ☎️
 
 if you'd like to speak further with the bangkok sod center, visit [stretchie.net](https://stretchie.net/about/?call=open) and use the **call** button in the bottom-left corner to call through your web browser. the microphone for this feature stays muted.
