@@ -135,6 +135,11 @@ twilio is used for the interactive voice response feature. its interfaces includ
 
 here are various badges related to this project's code and its deployments
 
+<a href="https://stretchie.net" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/website?url=https%3A%2F%2Fstretchie.net&up_message=online&down_message=offline&label=site" alt="Website"></a>
+<a href="https://github.com/willjasen/wallace-thrasher/blob/main/gpl-3.0.txt" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/source-GPLv3-blue" alt="Source license"></a>
+<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/data-CC--BY--SA%203.0-blue" alt="Data license"></a>
+<a href="https://github.com/willjasen/wallace-thrasher/issues" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/github/issues/willjasen/wallace-thrasher" alt="Open issues"></a>
+
 [![Netlify Status](https://api.netlify.com/api/v1/badges/93a34aa5-06c6-4fae-ab22-3b463c464ee6/deploy-status)](https://app.netlify.com/sites/wallace-thrasher/deploys) -- production deployment status to Netlify
 
 [![GitHub last commit](https://img.shields.io/github/last-commit/willjasen/wallace-thrasher)](https://github.com/willjasen/wallace-thrasher) -- when last committed to GitHub
