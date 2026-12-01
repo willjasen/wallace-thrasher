@@ -1,9 +1,9 @@
 # wallace-thrasher
 
-[![Website](https://img.shields.io/website?url=https%3A%2F%2Fstretchie.net&up_message=online&down_message=offline&label=site)](https://stretchie.net)
-[![Source license](https://img.shields.io/badge/source-GPLv3-blue)](https://github.com/willjasen/wallace-thrasher/blob/main/gpl-3.0.txt)
-[![Data license](https://img.shields.io/badge/data-CC--BY--SA%203.0-blue)](https://creativecommons.org/licenses/by-sa/3.0/)
-[![Open issues](https://img.shields.io/github/issues/willjasen/wallace-thrasher)](https://github.com/willjasen/wallace-thrasher/issues)
+<a href="https://stretchie.net" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/website?url=https%3A%2F%2Fstretchie.net&up_message=online&down_message=offline&label=site" alt="Website"></a>
+<a href="https://github.com/willjasen/wallace-thrasher/blob/main/gpl-3.0.txt" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/source-GPLv3-blue" alt="Source license"></a>
+<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/data-CC--BY--SA%203.0-blue" alt="Data license"></a>
+<a href="https://github.com/willjasen/wallace-thrasher/issues" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/github/issues/willjasen/wallace-thrasher" alt="Open issues"></a>
 
 a website project involving the works of [longmont potion castle](https://en.wikipedia.org/wiki/Longmont_Potion_Castle)
 
