@@ -39,7 +39,7 @@ module Jekyll
         ENV["TZ"] = timezone || "UTC"
         time = Time.iso8601(timestamp).getlocal
         %(<span aria-hidden="true">·</span> Last call: #{time.strftime("%B %-d, %Y at %-I:%M %p %Z")})
-      rescue ArgumentError
+      rescue ArgumentError, TypeError, RangeError
         ""
       ensure
         ENV["TZ"] = original_timezone
