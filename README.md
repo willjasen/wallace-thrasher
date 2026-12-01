@@ -94,24 +94,6 @@ Run `docker compose up -d website` to install the Ruby dependencies, build the s
 
 When running from a Git worktree, Git history may be inaccessible inside the container; sitemap dates then use source file modification times instead.
 
-### 🧪 Testing 🧪
-
-Install dependencies once with `npm install` and `(cd jekyll && bundle install)`. Run every test suite from the repository root with:
-
-```sh
-npm run test:all
-```
-
-This runs the top-level Node tests, all Python `unittest` tests, each Jekyll Ruby test in an isolated process, builds the production Jekyll site, and runs the Playwright tests in Docker. The build installs the pinned docfind CLI when needed. The full command requires Node.js and npm, Python 3, Ruby 3.1 or later with Bundler, Docker Compose, and network access to download docfind and the configured remote theme.
-
-Run an individual suite with `npm test` (Node), `npm run test:python` (Python), or `npm run test:ruby` (Ruby). To run Playwright separately, run `npm run build:test-site` first, then `npm run test:e2e:docker`. The local `npm run test:e2e` command remains available when Playwright browsers are installed locally.
-
-Alternatively, run the Node tests with `docker compose run --rm tests`. For browser tests, the website service's completed build can be used instead of `npm run build:test-site`.
-
-The runbook in `runbooks/2026-12-01-wiki-rust-migration-assessment.md` documents the Rust migration evaluation and compatibility contract.
-
-The Rust implementation is built with `cargo build --manifest-path rust/wiki-tool/Cargo.toml --release`. When built, `python/wiki_scrape_and_merge.py` automatically executes the Rust binary. Set `WIKI_TOOL_PYTHON=1` to use the Python fallback explicitly. Build and test the Rust tool with `cargo test --manifest-path rust/wiki-tool/Cargo.toml`.
-
 ### ☎️ Call Us! ☎️
 
 if you'd like to speak further with the bangkok sod center, visit [stretchie.net](https://stretchie.net/about/?call=open) and use the **call** button in the bottom-left corner to call through your web browser. the microphone for this feature stays muted.
