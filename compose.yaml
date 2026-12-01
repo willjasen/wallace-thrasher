@@ -12,7 +12,7 @@ services:
   playwright:
     profiles:
       - e2e
-    image: mcr.microsoft.com/playwright:v1.65.0-noble
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
     working_dir: /workspace
     volumes:
       - .:/workspace:ro
