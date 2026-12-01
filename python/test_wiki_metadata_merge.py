@@ -1,7 +1,11 @@
 import importlib.util
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 MODULE_PATH = Path(__file__).with_name("wiki_metadata_merge.py")
@@ -40,6 +44,67 @@ ORGANIZATIONS = """
 ==Just a big list==
 Best Surfaces, the Bart Hacker Coalition, UPS.
 """
+
+
+class DispatchTests(unittest.TestCase):
+    def test_default_executes_cargo_with_original_arguments(self):
+        for action in ("--dry-run", "--write"):
+            with self.subTest(action=action), mock.patch.dict(
+                os.environ, {}, clear=True
+            ), mock.patch.object(metadata.os, "execvp") as execute:
+                metadata.dispatch([action])
+                execute.assert_called_once_with(
+                    "cargo",
+                    [
+                        "cargo", "run", "--quiet", "--locked", "--manifest-path",
+                        str(metadata.wiki.PROJECT_ROOT / "rust/wiki_metadata_merge/Cargo.toml"),
+                        "--", action,
+                    ],
+                )
+
+    def test_explicit_fallback_calls_python(self):
+        with mock.patch.dict(os.environ, {"WIKI_METADATA_MERGE_PYTHON": "1"}), \
+             mock.patch.object(metadata, "main", return_value=7) as python_main, \
+             mock.patch.object(metadata.os, "execvp") as execute:
+            self.assertEqual(metadata.dispatch(["--dry-run"]), 7)
+            python_main.assert_called_once_with(["--dry-run"])
+            execute.assert_not_called()
+
+    def test_missing_cargo_fails_without_python_fallback(self):
+        with mock.patch.dict(os.environ, {}, clear=True), \
+             mock.patch.object(metadata.os, "execvp", side_effect=FileNotFoundError("cargo")), \
+             mock.patch.object(metadata, "main") as python_main, \
+             mock.patch("sys.stderr") as stderr:
+            self.assertEqual(metadata.dispatch(["--write"]), 1)
+            python_main.assert_not_called()
+            self.assertIn("Unable to start the Rust metadata merger", stderr.write.call_args_list[0].args[0])
+
+    def test_cli_executes_cargo_and_propagates_exit_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cargo = Path(directory) / "cargo"
+            cargo.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\"\nexit 23\n")
+            cargo.chmod(0o755)
+            for action in ("--dry-run", "--write"):
+                with self.subTest(action=action):
+                    result = subprocess.run(
+                        [sys.executable, str(MODULE_PATH), action],
+                        env={"PATH": directory},
+                        capture_output=True, text=True, check=False,
+                    )
+                    self.assertEqual(result.returncode, 23)
+                    self.assertEqual(result.stdout.splitlines()[-2:], ["--", action])
+                    self.assertEqual(result.stderr, "")
+
+    def test_cli_without_cargo_reports_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run(
+                [sys.executable, str(MODULE_PATH), "--write"],
+                env={"PATH": directory},
+                capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Unable to start the Rust metadata merger", result.stderr)
+        self.assertIn("WIKI_METADATA_MERGE_PYTHON=1", result.stderr)
 
 
 class ParsingTests(unittest.TestCase):

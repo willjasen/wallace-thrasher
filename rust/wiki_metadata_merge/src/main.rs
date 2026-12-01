@@ -113,11 +113,15 @@ fn atomic_write(path: &Path, data: &Value) -> Result<(), String> {
 }
 
 fn usage() -> &'static str {
-    "Usage: cargo run --manifest-path rust/wiki_metadata_merge/Cargo.toml -- (--dry-run|--write)"
+    "Usage: python3 python/wiki_metadata_merge.py (--dry-run|--write)"
 }
 
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
+    if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
+        println!("{}", usage());
+        return;
+    }
     let dry_run = args.iter().any(|arg| arg == "--dry-run");
     let write = args.iter().any(|arg| arg == "--write");
     if dry_run == write {
