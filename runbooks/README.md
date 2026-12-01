@@ -8,3 +8,4 @@
 - [Jekyll SEO tag security update](2026-12-01-jekyll-seo-tag-security-update.md) — updates the vulnerable `jekyll-seo-tag` dependency and verifies the production build.
 - [Search Console indexing investigation](2026-10-12-search-console-indexing.md) — documents sitemap coverage, canonical links, and indexing investigation follow-up.
 - [Sitemap timestamp tests](2026-12-01-test-sitemap-timestamp-resolution.md) — adds isolated coverage for Git timestamps, filesystem fallback, generated track JSON paths, and the absence of a `site.time` fallback for issue #250.
+- [terminal-table 4.1.0 upgrade assessment](2026-12-01-terminal-table-upgrade.md) — tracks issue #242, checks Jekyll compatibility, and records the Docker production build result.
