@@ -1,5 +1,6 @@
 # Runbooks
 
+- [Wiki Rust migration assessment](2026-12-01-wiki-rust-migration-assessment.md) — records the Rust rewrite evaluation, compatibility contract, and decision to retain Python for issue #254.
 - [JSON 3.2.0 compatibility blocker](2026-12-01-json-3-2-0-compatibility-blocker.md) — documents why Jekyll 4.4.1 currently prevents the `json` 3.2.0 update requested by issue #240.
 - [Bigdecimal dependency update](2026-12-01-bigdecimal-dependency-update.md) — updates `bigdecimal` to 4.1.3 for issue #239 and verifies the production Jekyll build in Docker.
 - [Whisper SSRF finding](2026-12-01-whisper-ssrf-fix.md) — tracks issue #232 and URL validation for transcription downloads and status health checks.
