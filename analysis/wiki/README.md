@@ -18,7 +18,6 @@ Wiki transcript data is used as a review and reconciliation source. The reposito
 
 See the root [README](../../README.md) for complete command examples and the separate metadata-import workflow.
 
-An opt-in Rust implementation of the wiki metadata importer is available at
-`rust/wiki_metadata_merge/`. It runs beside the Python reference importer and
-uses the same dry-run/write conventions. See its [README](../../rust/wiki_metadata_merge/README.md)
-for prerequisites, usage, fixtures, and parity tests.
+The metadata importer runs Rust by default, with Python available as an explicit
+fallback. See its [README](../../rust/wiki_metadata_merge/README.md) for
+prerequisites, usage, fixtures, and parity tests.

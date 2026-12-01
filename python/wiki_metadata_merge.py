@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import json
+import os
 import re
 import sys
 import unicodedata
@@ -483,5 +484,25 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def dispatch(argv: list[str]) -> int:
+    if os.environ.get("WIKI_METADATA_MERGE_PYTHON") == "1":
+        return main(argv)
+
+    manifest = wiki.PROJECT_ROOT / "rust" / "wiki_metadata_merge" / "Cargo.toml"
+    command = [
+        "cargo", "run", "--quiet", "--locked", "--manifest-path", str(manifest),
+        "--", *argv,
+    ]
+    try:
+        os.execvp(command[0], command)
+    except OSError as exc:
+        print(
+            f"Unable to start the Rust metadata merger: {exc}. Install Rust/Cargo "
+            "or explicitly set WIKI_METADATA_MERGE_PYTHON=1 to use Python.",
+            file=sys.stderr,
+        )
+        return 1
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(dispatch(sys.argv[1:]))
