@@ -118,6 +118,52 @@ SPEAKER_01|General Kenobi.
             self.assertTrue((run_dir / "review.json").is_file())
             self.assertTrue((run_dir / "transcript.srt").is_file())
 
+    def test_import_srt_rejects_non_srt_before_creating_run_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            not_srt = root / "private.txt"
+            not_srt.write_text("sensitive content", encoding="utf-8")
+            analysis_root = root / "analysis"
+            args = argparse.Namespace(
+                album="longmont-potion-castle",
+                track="brian",
+                analysis_root=analysis_root,
+                srt=not_srt,
+            )
+            with self.assertRaisesRegex(ValueError, r"\.srt extension"):
+                analysis.import_srt(args)
+            self.assertFalse(analysis_root.exists())
+
+    def test_import_srt_rejects_missing_srt_before_creating_run_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            analysis_root = root / "analysis"
+            args = argparse.Namespace(
+                album="longmont-potion-castle",
+                track="brian",
+                analysis_root=analysis_root,
+                srt=root / "missing.srt",
+            )
+            with self.assertRaisesRegex(FileNotFoundError, "not a regular file"):
+                analysis.import_srt(args)
+            self.assertFalse(analysis_root.exists())
+
+    def test_import_srt_rejects_directory_even_with_srt_suffix(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            directory = root / "transcript.srt"
+            directory.mkdir()
+            analysis_root = root / "analysis"
+            args = argparse.Namespace(
+                album="longmont-potion-castle",
+                track="brian",
+                analysis_root=analysis_root,
+                srt=directory,
+            )
+            with self.assertRaisesRegex(FileNotFoundError, "not a regular file"):
+                analysis.import_srt(args)
+            self.assertFalse(analysis_root.exists())
+
     def test_rest_client_uploads_and_polls(self):
         with tempfile.TemporaryDirectory() as temporary:
             audio = Path(temporary) / "track.mp3"

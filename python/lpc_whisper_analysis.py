@@ -479,11 +479,17 @@ def run_analysis(args: argparse.Namespace) -> Path:
 
 
 def import_srt(args: argparse.Namespace) -> Path:
+    srt_path = args.srt.expanduser()
+    if srt_path.suffix.casefold() != ".srt":
+        raise ValueError(f"SRT input must have a .srt extension: {srt_path}")
+    if not srt_path.is_file():
+        raise FileNotFoundError(f"SRT input is not a regular file: {srt_path}")
+
     catalog = load_catalog()
     album, track = find_track(catalog, args.album, args.track)
-    run_dir = create_run_dir(args.analysis_root.resolve(), args.album, args.track)
-    srt = args.srt.read_text(encoding="utf-8-sig")
+    srt = srt_path.read_text(encoding="utf-8-sig")
     segments = parse_srt(srt)
+    run_dir = create_run_dir(args.analysis_root.resolve(), args.album, args.track)
     manifest = {
         "schema_version": 1,
         "status": "running",
@@ -497,7 +503,7 @@ def import_srt(args: argparse.Namespace) -> Path:
             "usb_directory": album.get("USB_Directory"),
             "usb_filename": track.get("USB_Filename"),
         },
-        "source_srt": {"filename": args.srt.name, "sha256": sha256_file(args.srt)},
+        "source_srt": {"filename": srt_path.name, "sha256": sha256_file(srt_path)},
     }
     return finish_bundle(run_dir, catalog, album, track, manifest, segments, srt)
 
