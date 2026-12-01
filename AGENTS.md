@@ -1,5 +1,15 @@
 # Repository instructions
 
+## Task worktrees and tracking
+
+For each new task, do the work in a dedicated Git worktree on a task-specific branch. Do not switch or make task changes in the user's current checkout. Create the worktree from the appropriate base branch and use the `codex/` branch prefix unless the user specifies another naming scheme. Keep each task's changes isolated in its own worktree and branch.
+
+Before implementation, create a GitHub issue in this repository describing the task and its completion criteria. Include the issue number or URL in the task runbook when one is required, branch or commit references where useful, and the pull request description. Open or prepare the PR against the issue so the work remains linked and trackable; report the issue and PR links when available. As work progresses, add relevant findings, decisions, verification results, and useful context to the issue, especially for involved tasks.
+
+After the task has successfully fulfilled its intended function and required verification is complete, merge its PR and close the linked GitHub issue. Do not merge or close the issue while required work or verification remains incomplete; report any blocker that prevents successful completion.
+
+If GitHub issue creation is unavailable, continue only with the local task work and clearly report that the issue could not be created and why. Do not silently proceed as though tracking was established. Honor an explicit user request to use a particular checkout, branch, or workflow.
+
 ## Local webserver
 
 Always run the local webserver in production mode. Do not provide or substitute a web preview.
