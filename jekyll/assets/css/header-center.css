@@ -1,5 +1,16 @@
 /* Nav menu list styles */
 
+.post-content a,
+.subtitle-search-result__quote a,
+.subtitle-search-result__track,
+.speaker-wikipedia-link,
+.track-fact-link {
+  color: #1759b4;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
 .nav-list {
   list-style: none;
   margin: 0;
@@ -111,6 +122,12 @@
 }
 
 .nav-dropdown:hover .dropdown-menu {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.nav-dropdown.open .dropdown-menu {
   opacity: 1;
   visibility: visible;
   transform: translateY(0);

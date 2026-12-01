@@ -99,6 +99,17 @@ Run `docker compose up -d website` to install the Ruby dependencies, build the s
 
 When running from a Git worktree, Git history may be inaccessible inside the container; sitemap dates then use source file modification times instead.
 
+#### Automated browser and accessibility checks
+
+Build the production site, then run the Playwright end-to-end suite with Docker:
+
+```sh
+npm run build:test-site
+npm run test:e2e:docker
+```
+
+The suite includes axe accessibility checks for representative pages and open navigation/search states, plus keyboard checks for the navigation dropdown and search controls.
+
 The wiki metadata merger runs Rust by default; Python is an explicit fallback.
 Build, usage, fallback, and parity test details are in
 [`rust/wiki_metadata_merge/README.md`](rust/wiki_metadata_merge/README.md).
