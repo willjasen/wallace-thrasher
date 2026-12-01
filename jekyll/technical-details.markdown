@@ -90,17 +90,25 @@ to build the site with the shared browser-rendered track viewer instead of fully
 
 to build and start a local web server, run this command from the `jekyll` directory: `JEKYLL_ENV=production bundle exec jekyll serve`
 
-### Running JavaScript tests
+### 🧪 Testing 🧪
 
-With Docker Compose available (including through OrbStack), run from the repository root:
+Install dependencies once with `npm install` and `(cd jekyll && bundle install)`. Run every test suite from the repository root with:
 
 ```sh
-docker compose up --abort-on-container-exit --exit-code-from tests
+npm run test:all
 ```
 
-The test service uses Node.js 26.13.1 and npm 12.2.2, mounts the repository read-only, and runs the full JavaScript suite. The stopped container and its logs remain available in OrbStack. The first run downloads the image; each run installs the pinned npm version inside the container.
+This runs the top-level Node tests, all Python `unittest` tests, each Jekyll Ruby test in an isolated process, builds the production Jekyll site, and runs the Playwright tests in Docker. The build installs the pinned docfind CLI when needed. The full command requires Node.js and npm, Python 3, Ruby 3.1 or later with Bundler, Docker Compose, and network access to download docfind and the configured remote theme.
 
-With Node.js installed locally, the same suite runs with `npm test`.
+Run an individual suite with `npm test` (Node), `npm run test:python` (Python), or `npm run test:ruby` (Ruby). To run Playwright separately, run `npm run build:test-site` first, then `npm run test:e2e:docker`. The local `npm run test:e2e` command remains available when Playwright browsers are installed locally.
+
+With Docker Compose available (including through OrbStack), run the full JavaScript suite from the repository root with `docker compose up --abort-on-container-exit --exit-code-from tests`. The test service uses Node.js 26.13.1 and npm 12.2.2, mounts the repository read-only, and leaves its logs available in OrbStack. The first run downloads the image; each run installs the pinned npm version inside the container.
+
+For browser tests, the website service's completed build can be used instead of `npm run build:test-site`.
+
+The runbook in `runbooks/2026-12-01-wiki-rust-migration-assessment.md` documents the Rust migration evaluation and compatibility contract.
+
+The Rust implementation is built with `cargo build --manifest-path rust/wiki-tool/Cargo.toml --release`. When built, `python/wiki_scrape_and_merge.py` automatically executes the Rust binary. Set `WIKI_TOOL_PYTHON=1` to use the Python fallback explicitly. Build and test the Rust tool with `cargo test --manifest-path rust/wiki-tool/Cargo.toml`.
 
 ### 📤 Deployment 📤
 
