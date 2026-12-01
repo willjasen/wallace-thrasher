@@ -5,7 +5,12 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:docker": "docker compose --profile e2e run --rm playwright",
+    "test:python": "python3 -m unittest discover -s python -p 'test_*.py' -v",
+    "test:ruby": "cd jekyll && for file in test/*_test.rb; do bundle exec ruby -Itest \"$file\" || exit; done",
+    "build:test-site": "cd jekyll && sh scripts/install-docfind.sh && DOCFIND_BIN=\"$HOME/.local/bin/docfind\" JEKYLL_ENV=production bundle exec jekyll build",
+    "test:all": "npm test && npm run test:python && npm run test:ruby && npm run build:test-site && npm run test:e2e:docker"
   },
   "repository": {
     "type": "git",

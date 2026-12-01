@@ -22,6 +22,10 @@ The production Jekyll build is always authorized to use network access to downlo
 
 When this occurs, it is acceptable to report: “The build reached the remote-theme download but the sandbox couldn’t resolve GitHub. Per the repository instructions, I’m retrying with the required network access.”
 
+## Tests
+
+Do not install Node.js on this MacBook Pro; it will take a long time. Use Docker instead for all tests, regardless of which Mac is being worked from.
+
 ## Git commits
 
 When the user asks to commit to Git, assume they mean the changes made for the current task. Stage and commit those task-specific changes without asking for confirmation.
