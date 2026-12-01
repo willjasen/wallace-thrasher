@@ -111,7 +111,7 @@ This runs the top-level Node tests, all Python `unittest` tests, each Jekyll Rub
 
 Run an individual suite with `npm test` (Node), `npm run test:python` (Python), or `npm run test:ruby` (Ruby). To run Playwright separately, run `npm run build:test-site` first, then `npm run test:e2e:docker`. The local `npm run test:e2e` command remains available when Playwright browsers are installed locally.
 
-Alternatively, run the Node tests with `docker compose run --rm tests`. For browser tests, the website service's completed build can be used instead of `npm run build:test-site`.
+Alternatively, run the Node and Rust tests with `docker compose run --rm tests`. Docker builds the test image with both toolchains and keeps the source mount read-only. For browser tests, the website service's completed build can be used instead of `npm run build:test-site`.
 
 The runbook in `runbooks/2026-12-01-wiki-rust-migration-assessment.md` documents the Rust migration evaluation and compatibility contract.
 
