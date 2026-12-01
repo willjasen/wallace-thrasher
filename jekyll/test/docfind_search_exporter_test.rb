@@ -20,6 +20,30 @@ end
 require_relative "../_plugins/docfind_search_exporter"
 
 class DocfindSearchExporterTest < Minitest::Test
+  def test_prepare_uses_stable_content_based_versions
+    Dir.mktmpdir("dataset version") do |root|
+      json_root = File.join(root, "assets", "json")
+      FileUtils.mkdir_p(json_root)
+      data_path = File.join(json_root, "data.combined.json")
+      File.write(data_path, '{"Albums":[]}')
+
+      site = Struct.new(:source, :config).new(root, {})
+      DocfindSearchExporter.prepare(site)
+      unchanged_version = site.config.fetch("combined_data_cache_version")
+      search_version = site.config.fetch("docfind_search_version")
+
+      assert_equal unchanged_version, search_version
+      assert_equal 16, unchanged_version.length
+
+      DocfindSearchExporter.prepare(site)
+      assert_equal unchanged_version, site.config.fetch("combined_data_cache_version")
+
+      File.write(data_path, '{"Albums":[{"Album":"Changed"}]}')
+      DocfindSearchExporter.prepare(site)
+      refute_equal unchanged_version, site.config.fetch("combined_data_cache_version")
+    end
+  end
+
   def test_run_indexer_passes_paths_as_literal_arguments
     Dir.mktmpdir("docfind test ; touch should-not-exist") do |root|
       binary = File.join(root, "fake docfind")

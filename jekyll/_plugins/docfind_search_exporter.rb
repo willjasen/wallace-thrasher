@@ -102,7 +102,9 @@ module DocfindSearchExporter
   end
 
   def self.prepare(site)
-    site.config["docfind_search_version"] = Digest::SHA256.file(data_path(site)).hexdigest[0, 16]
+    version = Digest::SHA256.file(data_path(site)).hexdigest[0, 16]
+    site.config["combined_data_cache_version"] = version
+    site.config["docfind_search_version"] = version
   end
 
   def self.generate(site)
