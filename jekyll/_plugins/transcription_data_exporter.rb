@@ -84,6 +84,10 @@ module TranscriptionDataExporter
     next unless Dir.exist?(DATA_ROOT)
 
     destination_root = File.expand_path(File.join(site.dest, PUBLIC_ROOT))
+    expanded_site_destination = File.expand_path(site.dest) + File::SEPARATOR
+    next unless destination_root.start_with?(expanded_site_destination)
+
+    FileUtils.rm_rf(destination_root)
     FileUtils.mkdir_p(destination_root)
     comparison_paths = Dir.glob(File.join(DATA_ROOT, "*", "*", "*", "comparison.json"))
     source_paths = comparison_paths + comparison_paths.flat_map { |path| Dir.glob(File.join(File.dirname(path), "merge-receipts", "*.json")) }
