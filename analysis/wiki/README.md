@@ -17,3 +17,8 @@ Run `scrape` to create a snapshot, `compare` to align it with the local subtitle
 Wiki transcript data is used as a review and reconciliation source. The repository's current subtitle files remain authoritative until an approved merge is performed.
 
 See the root [README](../../README.md) for complete command examples and the separate metadata-import workflow.
+
+An opt-in Rust implementation of the wiki metadata importer is available at
+`rust/wiki_metadata_merge/`. It runs beside the Python reference importer and
+uses the same dry-run/write conventions. See its [README](../../rust/wiki_metadata_merge/README.md)
+for prerequisites, usage, fixtures, and parity tests.

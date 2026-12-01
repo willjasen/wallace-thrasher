@@ -92,6 +92,12 @@ the codename for this project was chosen as "wallace-thrasher", as it is an alia
 
 Run the unit tests with `npm test`. For browser tests, first build the production site from `jekyll/` with `JEKYLL_ENV=production bundle exec jekyll build`, then run `docker compose --profile e2e run --rm playwright`. The Playwright container serves the generated `jekyll/_site/` locally while the tests run.
 
+The wiki metadata merger has a Python reference implementation and an opt-in
+Rust implementation. Run `python3 -m unittest python/test_wiki_metadata_merge.py`
+and `cargo test --manifest-path rust/wiki_metadata_merge/Cargo.toml` to verify
+fixture and cross-language parity. Usage details are in
+[`rust/wiki_metadata_merge/README.md`](rust/wiki_metadata_merge/README.md).
+
 ### ☎️ Call Us! ☎️
 
 if you'd like to speak further with the bangkok sod center, visit [stretchie.net](https://stretchie.net/about/?call=open) and use the **call** button in the bottom-left corner to call through your web browser. the microphone for this feature stays muted.
