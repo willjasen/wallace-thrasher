@@ -134,17 +134,21 @@ class DataExporterPluginsTest < Minitest::Test
       stale_path = File.join(destination_root, "assets", "transcription-data", "album-a", "track-a", "stale.json")
       FileUtils.mkdir_p(File.dirname(stale_path))
       File.write(stale_path, "stale")
+      exported_root = File.join(destination_root, "assets", "transcription-data")
+      manifest_path = File.join(exported_root, "manifest.json")
+      FileUtils.mkdir_p(exported_root)
+      File.write(manifest_path, '{"format_version":1,"runs":[]}')
       site = Struct.new(:dest).new(destination_root)
 
       with_constant(TranscriptionDataExporter, :DATA_ROOT, data_root) do
         Jekyll::Hooks.trigger(:site, :post_write, site)
       end
 
-      exported_root = File.join(destination_root, "assets", "transcription-data")
       assert_equal '{"comparison":"current"}',
                    File.read(File.join(exported_root, "album-a", "track-a", "20240101", "comparison.json"))
       assert_equal '{"receipt":"current"}',
                    File.read(File.join(exported_root, "album-a", "track-a", "20240101", "merge-receipts", "receipt.json"))
+      assert_equal '{"format_version":1,"runs":[]}', File.read(manifest_path)
       refute File.exist?(stale_path)
     end
   end

@@ -87,8 +87,11 @@ module TranscriptionDataExporter
     expanded_site_destination = File.expand_path(site.dest) + File::SEPARATOR
     next unless destination_root.start_with?(expanded_site_destination)
 
+    manifest_path = File.join(destination_root, "manifest.json")
+    manifest = File.binread(manifest_path) if File.file?(manifest_path)
     FileUtils.rm_rf(destination_root)
     FileUtils.mkdir_p(destination_root)
+    File.binwrite(manifest_path, manifest) if manifest
     comparison_paths = Dir.glob(File.join(DATA_ROOT, "*", "*", "*", "comparison.json"))
     source_paths = comparison_paths + comparison_paths.flat_map { |path| Dir.glob(File.join(File.dirname(path), "merge-receipts", "*.json")) }
     source_paths.each do |source|
