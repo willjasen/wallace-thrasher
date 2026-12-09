@@ -1,8 +1,8 @@
 /*
  * Wallace Thrasher browser data API.
  *
- * This is intentionally a read-only client for data.combined.json. Every query
- * below is derived from that one document; no method makes a secondary request.
+ * This client loads the lightweight catalog first, then fetches individual
+ * track subtitle JSON files only when track details are requested.
  */
 (function (root, factory) {
   var api = factory(root);
@@ -14,11 +14,12 @@
   var script = root.document && root.document.currentScript;
   var source = script && script.dataset.source
     ? script.dataset.source
-    : '/assets/json/data.combined.json';
+    : '/assets/json/data.json';
   var cacheVersion = script && script.dataset.cacheVersion
     ? script.dataset.cacheVersion
     : 'unversioned';
   var dataPromise = null;
+  var trackPromises = new Map();
 
   function assertResponse(response) {
     if (!response || !response.ok) {
@@ -54,7 +55,7 @@
 
   function validate(data) {
     if (!data || !Array.isArray(data.Albums)) {
-      throw new Error('Invalid data.combined.json: expected an Albums array');
+      throw new Error('Invalid data.json: expected an Albums array');
     }
     return data;
   }
@@ -118,18 +119,47 @@
   async function getTrack(albumSlug, trackSlug) {
     var album = await getAlbum(albumSlug);
     if (!album) return null;
-    var track = (album.Tracks || []).find(function (item) {
+    var catalogTrack = (album.Tracks || []).find(function (item) {
       return item.Track_Slug === trackSlug;
     });
-    return track ? { album: album, track: track } : null;
+    if (!catalogTrack) return null;
+
+    var key = albumSlug + '\u0000' + trackSlug;
+    if (!trackPromises.has(key)) {
+      var jsonPath = catalogTrack.Track_JSONPath;
+      if (!jsonPath) {
+        trackPromises.set(key, Promise.resolve({ album: album, track: Object.assign({}, catalogTrack, { Subtitles: [] }) }));
+      } else {
+        var base = source.replace(/\/data\.json(?:\?.*)?$/, '/');
+        var trackUrl = base + encodeURIComponent(albumSlug) + '/' + encodeURIComponent(jsonPath);
+        var promise = assertResponse(awaitFetch(trackUrl)).json().then(function (subtitles) {
+          if (!Array.isArray(subtitles)) throw new Error('Invalid subtitle data for ' + trackSlug);
+          return { album: album, track: Object.assign({}, catalogTrack, { Subtitles: subtitles }) };
+        }).catch(function (error) {
+          trackPromises.delete(key);
+          throw error;
+        });
+        trackPromises.set(key, promise);
+      }
+    }
+    return trackPromises.get(key);
+  }
+
+  async function awaitFetch(url) {
+    if (!root.fetch) throw new Error('The Fetch API is not available in this browser');
+    return root.fetch(url);
   }
 
   async function getSubtitles(options) {
     options = options || {};
     var tracks = await getTracks({ album: options.album });
     var subtitles = [];
-    tracks.forEach(function (entry) {
+    var detailed = await Promise.all(tracks.map(function (entry) {
       if (options.track && entry.track.Track_Slug !== options.track) return;
+      return getTrack(entry.album.Album_Slug, entry.track.Track_Slug);
+    }));
+    detailed.forEach(function (entry) {
+      if (!entry) return;
       (entry.track.Subtitles || []).forEach(function (subtitle) {
         if (includes(subtitle.Speaker, options.speaker) && includes(subtitle.Text, options.query)) {
           subtitles.push({ album: entry.album, track: entry.track, subtitle: subtitle });

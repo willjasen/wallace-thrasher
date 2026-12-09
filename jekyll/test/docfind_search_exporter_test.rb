@@ -71,7 +71,12 @@ class DocfindSearchExporterTest < Minitest::Test
     documents = DocfindSearchExporter.subtitle_documents(sample_albums)
 
     assert_equal 4, documents.length
-    assert_equal %w[subtitle-0 subtitle-1 subtitle-2 subtitle-3], documents.map { |document| document["href"] }
+    assert_equal [
+      "subtitle|||album-one|||track-one|||1",
+      "subtitle|||album-one|||track-one|||2",
+      "subtitle|||album-one|||track-one|||3",
+      "subtitle|||album-one|||track-two|||1"
+    ], documents.map { |document| document["href"] }
     assert_equal %w[hello world], documents.first["keywords"]
     assert_equal %w[a well-known phrase], documents[1]["keywords"]
   end
@@ -80,9 +85,9 @@ class DocfindSearchExporterTest < Minitest::Test
     documents = DocfindSearchExporter.speaker_documents(sample_albums)
 
     assert_equal [
-      ["Alex", "speaker-0", %w[alex]],
-      ["Jamie", "speaker-1", %w[jamie]],
-      ["Alex", "speaker-2", %w[alex]]
+      ["Alex", "speaker|||album-one|||track-one|||1", %w[alex]],
+      ["Jamie", "speaker|||album-one|||track-one|||2", %w[jamie]],
+      ["Alex", "speaker|||album-one|||track-two|||1", %w[alex]]
     ], documents.map { |document| [document["title"], document["href"], document["keywords"]] }
   end
 
@@ -177,6 +182,8 @@ class DocfindSearchExporterTest < Minitest::Test
         documents = JSON.parse(File.read(File.join(target_dir, "docfind.js")))
         assert_equal(kind == "subtitles" ? 4 : 3, documents.length)
       end
+      manifest = JSON.parse(File.read(File.join(destination, "assets", "docfind", version, "search.json")))
+      assert_equal({ "subtitles" => 4, "speakers" => 3 }, manifest)
     end
   end
 
