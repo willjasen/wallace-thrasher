@@ -114,46 +114,6 @@ function getTotalTracks(data) {
     );
 }
 
-/*
-    This function loads the JSON data and creates a data structure
-*/
-async function loadData(data) {
-    const dataStructure = [];
-    const totalTracks = getTotalTracks(data);
-
-    for (const album of data.Albums) {
-        for (const track of (album.Tracks || [])) {
-            for (const subtitle of (track.Subtitles || [])) {
-                dataStructure.push({
-                    id: `subtitle-${dataStructure.length}`,
-                    Album: album.Album,
-                    Album_Year: album.Year,
-                    Album_Picture: album.Album_Picture,
-                    Album_Slug: album.Album_Slug,
-                    Album_USB_Directory: album.USB_Directory,
-                    Track_Number: track.Track_Number,
-                    Track_Slug: track.Track_Slug,
-                    Track_Subtitles: track.Subtitles,
-                    Track_Title: track.Track_Title,
-                    Track_USB_Filename: track.USB_Filename,
-                    Track_Aliases: (Array.isArray(track.Aliases) ? track.Aliases : (track.Aliases ? [track.Aliases] : [])),
-                    Track_Establishments: (Array.isArray(track.Establishments) ? track.Establishments : (track.Establishments ? [track.Establishments] : [])),
-                    Subtitle_Index: subtitle.Index,
-                    Speaker: subtitle.Speaker,
-                    Text: subtitle.Text,
-                    StartTime: subtitle["Start Time"],
-                    EndTime: subtitle["End Time"],
-                    Whisper_Model: track.Whisper_Model
-                });
-            }
-            trackDataLoadedPercentage += (1 / totalTracks) * 100;
-        }
-    }
-    albumDataLoadedPercentage = 100;
-    console.log("All data has been loaded from data.combined.json.");
-    return dataStructure;
-}
-
 function searchTokens(text) {
     return String(text || '').trim().split(/\s+/)
         .map(word => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').toLowerCase())
@@ -213,27 +173,89 @@ const yieldToMain = () => new Promise(resolve => setTimeout(resolve, 0));
 */
 async function main(callback) {
     try {
-        const [rawDataJson, subtitleSearchEngine, speakerSearchEngine] = await Promise.all([
+        const [catalogData, subtitleSearchEngine, speakerSearchEngine, manifestResponse] = await Promise.all([
             window.WallaceThrasherAPI.getData(),
             import(`${BASE_URL}/assets/docfind/${SEARCH_INDEX_VERSION}/subtitles/docfind.js`),
-            import(`${BASE_URL}/assets/docfind/${SEARCH_INDEX_VERSION}/speakers/docfind.js`)
+            import(`${BASE_URL}/assets/docfind/${SEARCH_INDEX_VERSION}/speakers/docfind.js`),
+            fetch(`${BASE_URL}/assets/docfind/${SEARCH_INDEX_VERSION}/search.json`)
         ]);
         await Promise.all([subtitleSearchEngine.init(), speakerSearchEngine.init()]);
-
-        const dataStructure = await loadData(rawDataJson);
-        const dataMap = new Map(dataStructure.map(doc => [doc.id, doc]));
-        const speakerDocsMap = new Map();
-        dataStructure.forEach(doc => {
-            const speaker = String(doc.Speaker || '').trim();
-            if (!speaker) return;
-            const key = speakerDocumentKey(doc.Album, doc.Track_Title, speaker);
-            if (!speakerDocsMap.has(key)) speakerDocsMap.set(key, doc);
-        });
-        const speakerDocsById = new Map(
-            Array.from(speakerDocsMap.values(), (doc, index) => [`speaker-${index}`, doc])
-        );
+        const manifest = manifestResponse.ok ? await manifestResponse.json() : { subtitles: 1000, speakers: 1000 };
         const subtitleSearch = subtitleSearchEngine.default;
         const speakerSearch = speakerSearchEngine.default;
+        const trackDetailsCache = new Map();
+
+        async function getTrackDetails(albumSlug, trackSlug) {
+            const key = `${albumSlug}\u0000${trackSlug}`;
+            if (!trackDetailsCache.has(key)) {
+                trackDetailsCache.set(key, window.WallaceThrasherAPI.getTrack(albumSlug, trackSlug));
+            }
+            try {
+                return await trackDetailsCache.get(key);
+            } catch (error) {
+                trackDetailsCache.delete(key);
+                throw error;
+            }
+        }
+
+        function parseIndexHref(href, expectedPrefix) {
+            const parts = String(href || '').split('|||');
+            if (parts.length !== 4 || parts[0] !== expectedPrefix) return null;
+            return { albumSlug: parts[1], trackSlug: parts[2], index: parts[3] };
+        }
+
+        async function resolveSubtitleIndexResult(result) {
+            const location = parseIndexHref(result.href, 'subtitle');
+            if (!location) return null;
+            const details = await getTrackDetails(location.albumSlug, location.trackSlug);
+            if (!details) return null;
+            const subtitle = (details.track.Subtitles || []).find(item =>
+                String(item.Index) === String(location.index)
+            );
+            if (!subtitle) return null;
+            return {
+                Album: details.album.Album,
+                Album_Year: details.album.Year,
+                Album_Picture: details.album.Album_Picture,
+                Album_Slug: details.album.Album_Slug,
+                Album_USB_Directory: details.album.USB_Directory,
+                Track_Number: details.track.Track_Number,
+                Track_Slug: details.track.Track_Slug,
+                Track_Subtitles: details.track.Subtitles,
+                Track_Title: details.track.Track_Title,
+                Track_USB_Filename: details.track.USB_Filename,
+                Track_Aliases: (Array.isArray(details.track.Aliases) ? details.track.Aliases : (details.track.Aliases ? [details.track.Aliases] : [])),
+                Track_Establishments: (Array.isArray(details.track.Establishments) ? details.track.Establishments : (details.track.Establishments ? [details.track.Establishments] : [])),
+                Subtitle_Index: subtitle.Index,
+                Speaker: subtitle.Speaker,
+                Text: subtitle.Text,
+                StartTime: subtitle["Start Time"],
+                EndTime: subtitle["End Time"],
+                Whisper_Model: details.track.Whisper_Model
+            };
+        }
+
+        async function resolveSpeakerIndexResult(result) {
+            const location = parseIndexHref(result.href, 'speaker');
+            if (!location) return null;
+            const details = await getTrackDetails(location.albumSlug, location.trackSlug);
+            if (!details) return null;
+            const subtitle = (details.track.Subtitles || []).find(item =>
+                String(item.Index) === String(location.index)
+            );
+            const speaker = String(subtitle && subtitle.Speaker || '').trim();
+            if (!speaker) return null;
+            return {
+                Album: details.album.Album,
+                Album_Year: details.album.Year,
+                Album_Picture: details.album.Album_Picture,
+                Album_Slug: details.album.Album_Slug,
+                Track_Number: details.track.Track_Number,
+                Track_Slug: details.track.Track_Slug,
+                Track_Title: details.track.Track_Title,
+                Speaker: speaker
+            };
+        }
 
         // Build a track-level alias docs array
         function buildTrackAliasDocs(rawData) {
@@ -262,7 +284,7 @@ async function main(callback) {
         }
 
         await yieldToMain();
-        const trackAliasDocs = buildTrackAliasDocs(rawDataJson);
+        const trackAliasDocs = buildTrackAliasDocs(catalogData);
 
         // Build a track-level establishment docs array
         function buildTrackEstablishmentDocs(rawData) {
@@ -291,13 +313,12 @@ async function main(callback) {
         }
 
         await yieldToMain();
-        const trackEstablishmentDocs = buildTrackEstablishmentDocs(rawDataJson);
+        const trackEstablishmentDocs = buildTrackEstablishmentDocs(catalogData);
 
         async function getSpeakerMatches(query) {
-            const results = await speakerSearch(query, speakerDocsById.size);
-            return results
-                .map(result => speakerDocsById.get(result.href))
-                .filter(doc => doc && matchesSearchTerms(doc.Speaker, query));
+            const results = await speakerSearch(query, manifest.speakers || 1000);
+            const resolved = await Promise.all(results.map(resolveSpeakerIndexResult));
+            return resolved.filter(doc => doc && matchesSearchTerms(doc.Speaker, query));
         }
 
         async function getNumberOfTracksThatAlexTrebekIsIn() {
@@ -376,7 +397,7 @@ async function main(callback) {
                 const searchStartedAt = performance.now();
                 let indexResults;
                 try {
-                    indexResults = await subtitleSearch(query, dataStructure.length);
+                    indexResults = await subtitleSearch(query, manifest.subtitles || 1000);
                 } catch (error) {
                     if (requestId !== subtitleSearchRequest) return;
                     console.error('Subtitle search failed:', error);
@@ -384,8 +405,9 @@ async function main(callback) {
                     return;
                 }
                 if (requestId !== subtitleSearchRequest) return;
-                const results = indexResults
-                    .map(result => dataMap.get(result.href))
+                const resolvedResults = await Promise.all(indexResults.map(resolveSubtitleIndexResult));
+                if (requestId !== subtitleSearchRequest) return;
+                const results = resolvedResults
                     .filter(doc => doc && matchesSearchTerms(doc.Text, query))
                     .sort(function (aDoc, bDoc) {
                         const aYear = Number(aDoc.Album_Year);

@@ -16,16 +16,25 @@ module DocfindSearchExporter
     end.uniq
   end
 
+  def self.slug(value)
+    value.to_s.downcase.gsub(/[^a-z0-9]+/, "-").gsub(/\A-|-\z/, "")
+  end
+
   def self.subtitle_documents(albums)
     documents = []
 
     albums.each do |album|
+      album_slug = album["Album_Slug"].to_s
+      album_slug = slug(album["Album"]) if album_slug.empty?
       (album["Tracks"] || []).each do |track|
-        (track["Subtitles"] || []).each do |subtitle|
+        track_slug = track["Track_Slug"].to_s
+        track_slug = slug(track["Track_Title"]) if track_slug.empty?
+        (track["Subtitles"] || []).each_with_index do |subtitle, subtitle_offset|
+          subtitle_index = subtitle["Index"] || subtitle_offset + 1
           documents << {
             "title" => "",
             "category" => "",
-            "href" => "subtitle-#{documents.length}",
+            "href" => "subtitle|||#{album_slug}|||#{track_slug}|||#{subtitle_index}",
             "body" => "",
             "keywords" => tokens(subtitle["Text"])
           }
@@ -41,8 +50,12 @@ module DocfindSearchExporter
     seen = {}
 
     albums.each do |album|
+      album_slug = album["Album_Slug"].to_s
+      album_slug = slug(album["Album"]) if album_slug.empty?
       (album["Tracks"] || []).each do |track|
-        (track["Subtitles"] || []).each do |subtitle|
+        track_slug = track["Track_Slug"].to_s
+        track_slug = slug(track["Track_Title"]) if track_slug.empty?
+        (track["Subtitles"] || []).each_with_index do |subtitle, subtitle_offset|
           speaker = subtitle["Speaker"].to_s.strip
           next if speaker.empty?
 
@@ -53,7 +66,7 @@ module DocfindSearchExporter
           documents << {
             "title" => speaker,
             "category" => "",
-            "href" => "speaker-#{documents.length}",
+            "href" => "speaker|||#{album_slug}|||#{track_slug}|||#{subtitle["Index"] || subtitle_offset + 1}",
             "body" => "",
             "keywords" => tokens(speaker)
           }
@@ -113,10 +126,11 @@ module DocfindSearchExporter
     destination = File.join(site.dest, DOCFIND_ASSET_DIR, site.config.fetch("docfind_search_version"))
 
     Dir.mktmpdir("docfind-search") do |temporary_dir|
-      [
+      document_sets = [
         ["subtitles", subtitle_documents(albums)],
         ["speakers", speaker_documents(albums)]
-      ].each do |kind, documents|
+      ]
+      document_sets.each do |kind, documents|
         output_dir = File.join(temporary_dir, kind)
         FileUtils.mkdir_p(output_dir)
         run_indexer(binary, documents, output_dir, kind)
@@ -135,6 +149,11 @@ module DocfindSearchExporter
         FileUtils.cp(File.join(output_dir, "docfind_bg.wasm"), target_dir)
         Jekyll.logger.info("docfind:", "Built #{kind} index from #{documents.length} documents.")
       end
+
+      manifest = document_sets.to_h.transform_values(&:length)
+      manifest_path = File.join(destination, "search.json")
+      FileUtils.mkdir_p(destination)
+      File.write(manifest_path, JSON.generate(manifest))
     end
   end
 end
