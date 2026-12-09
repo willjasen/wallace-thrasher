@@ -4,6 +4,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { SESSION_COOKIE, getCookie, verifySignedPayload } = require('./oauth-session');
 
 function jsonResponse(statusCode, data) {
   return {
@@ -33,6 +34,15 @@ function verifyIdentity(auth) {
   }
 }
 
+function getIdentityFromCookie(event) {
+  if (!event) return null;
+  const value = getCookie(event, SESSION_COOKIE);
+  if (!value || !process.env.GITHUB_OAUTH_SECRET) return null;
+  const identity = verifySignedPayload(process.env.GITHUB_OAUTH_SECRET, value);
+  if (!identity || identity.exp < Date.now()) return null;
+  return verifyIdentity(identity) ? identity : null;
+}
+
 function validLine(line) {
   return line && Number.isInteger(line.index) && line.index > 0 &&
     typeof line.speaker === 'string' && line.speaker.length > 0 && line.speaker.length <= 100 &&
@@ -59,7 +69,7 @@ exports.handler = async (event) => {
     return jsonResponse(400, { error: 'Invalid JSON body' });
   }
 
-  if (!verifyIdentity(body.auth)) {
+  if (!getIdentityFromCookie(event)) {
     return jsonResponse(401, { error: 'Please sign in with GitHub before using AI review.' });
   }
   if (!process.env.OPENAI_API_KEY) {

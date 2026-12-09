@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { handler, extractOutputText } = require('../netlify/functions/ai-track-review');
+const { signPayload, SESSION_COOKIE } = require('../netlify/functions/oauth-session');
 
 const OAUTH_SECRET = 'test-oauth-secret';
 const transcript = [
@@ -49,9 +50,11 @@ function configureAi(t) {
 }
 
 function reviewEvent(overrides = {}) {
+  const auth = signedAuth();
   return {
     httpMethod: 'POST',
-    body: JSON.stringify({ auth: signedAuth(), lines: transcript, ...overrides }),
+    headers: { cookie: `${SESSION_COOKIE}=${encodeURIComponent(signPayload(OAUTH_SECRET, auth))}` },
+    body: JSON.stringify({ lines: transcript, ...overrides }),
   };
 }
 
