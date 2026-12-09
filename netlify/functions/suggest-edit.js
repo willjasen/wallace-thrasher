@@ -10,6 +10,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { SESSION_COOKIE, getCookie, verifySignedPayload } = require('./oauth-session');
 
 const REPO_OWNER = 'willjasen';
 const REPO_NAME  = 'wallace-thrasher';
@@ -120,6 +121,15 @@ function decryptContributorToken(auth) {
   } catch { return null; }
 }
 
+function getIdentityFromCookie(event) {
+  if (!event) return null;
+  const value = getCookie(event, SESSION_COOKIE);
+  if (!value || !process.env.GITHUB_OAUTH_SECRET) return null;
+  const identity = verifySignedPayload(process.env.GITHUB_OAUTH_SECRET, value);
+  if (!identity || !identity.login || !identity.exp || identity.exp < Date.now()) return null;
+  return identity;
+}
+
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
@@ -173,7 +183,7 @@ exports.handler = async (event) => {
     return jsonResponse(400, { error: 'Invalid JSON body' });
   }
 
-  const { edit_type, album_slug, track_slug, edits, new_value, note, auth, _hp } = body;
+  const { edit_type, album_slug, track_slug, edits, new_value, note, _hp } = body;
 
   // Honeypot: bots tend to fill hidden fields; humans don't.
   if (_hp) {
@@ -256,6 +266,7 @@ exports.handler = async (event) => {
 
   // --- Require GitHub authentication ---
   // Contributors must sign in so the PR is opened from their fork and appears as theirs.
+  const auth = getIdentityFromCookie(event);
   if (!auth) {
     return jsonResponse(401, { error: 'Please sign in with GitHub to submit a suggestion.' });
   }

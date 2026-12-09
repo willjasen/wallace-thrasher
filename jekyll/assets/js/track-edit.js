@@ -12,44 +12,28 @@
     return element;
   }
 
-  function getStoredIdentity() {
+  var cachedIdentity = null;
+  var identityLoaded = false;
+
+  async function getStoredIdentity() {
+    if (identityLoaded) return cachedIdentity;
     try {
-      var stored = sessionStorage.getItem('wt-identity');
-      if (!stored) return null;
-      var identity = JSON.parse(stored);
-      if (identity.exp < Date.now()) {
-        sessionStorage.removeItem('wt-identity');
-        return null;
-      }
-      return identity;
+      var response = await fetch('/.netlify/functions/github-oauth-session', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      });
+      var data = await response.json();
+      cachedIdentity = data.identity || null;
     } catch (_) {
-      return null;
+      cachedIdentity = null;
     }
+    identityLoaded = true;
+    return cachedIdentity;
   }
 
-  function parseIdentityFragment() {
-    var idMatch = window.location.hash.match(/[#&]wt-identity=([^&]+)/);
-    var errorMatch = window.location.hash.match(/[#&]wt-auth-error=([^&]+)/);
-    var shouldEnterEditMode = false;
-
-    if (idMatch) {
-      try {
-        var identity = JSON.parse(decodeURIComponent(idMatch[1]));
-        if (identity.exp > Date.now()) {
-          sessionStorage.setItem('wt-identity', JSON.stringify(identity));
-          shouldEnterEditMode = true;
-        }
-      } catch (_) {
-        // Ignore a malformed callback fragment.
-      }
-    } else if (errorMatch) {
-      console.warn('GitHub OAuth error:', decodeURIComponent(errorMatch[1]));
-    }
-
-    if (idMatch || errorMatch) {
-      history.replaceState(null, '', window.location.pathname + window.location.search);
-    }
-    return shouldEnterEditMode;
+  function clearCachedIdentity() {
+    cachedIdentity = null;
+    identityLoaded = true;
   }
 
   function initializeTrackEdit() {
@@ -68,7 +52,14 @@
     var trackSlug = root.dataset.trackSlug;
     var githubClientId = root.dataset.githubClientId;
     var editMode = false;
-    var autoEnterEditMode = parseIdentityFragment();
+    var oauthError = new URLSearchParams(window.location.search).get('wt-auth-error');
+    if (oauthError) {
+      console.warn('GitHub OAuth error:', oauthError);
+      var cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('wt-auth-error');
+      history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search);
+    }
+    var autoEnterEditMode = false;
     var inputs = Array.prototype.slice.call(
       subtitleList.querySelectorAll('.sub-speaker-input, .sub-text-input')
     );
@@ -129,19 +120,12 @@
     document.body.appendChild(bar);
 
     function startGitHubOAuth() {
-      var state = encodeURIComponent(JSON.stringify({
-        returnUrl: window.location.pathname + window.location.search
-      }));
-      var redirectUri = window.location.origin + '/.netlify/functions/github-oauth-callback';
-      window.location.href = 'https://github.com/login/oauth/authorize' +
-        '?client_id=' + encodeURIComponent(githubClientId) +
-        '&redirect_uri=' + encodeURIComponent(redirectUri) +
-        '&scope=public_repo' +
-        '&state=' + state;
+      window.location.href = '/.netlify/functions/github-oauth-start?returnUrl=' +
+        encodeURIComponent(window.location.pathname + window.location.search);
     }
 
     function renderToggle() {
-      var identity = getStoredIdentity();
+      var identity = cachedIdentity;
       editToggle.innerHTML = '';
       editToggle.appendChild(el(
         'span',
@@ -185,7 +169,11 @@
         'aria-label': 'Sign out of GitHub'
       }, '×');
       signOut.addEventListener('click', function () {
-        sessionStorage.removeItem('wt-identity');
+        fetch('/.netlify/functions/github-oauth-session', {
+          method: 'POST',
+          credentials: 'same-origin',
+        }).catch(function () {});
+        clearCachedIdentity();
         exitEditMode();
         renderToggle();
       });
@@ -271,8 +259,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             lines: lines,
-            instruction: aiInstruction.value.trim(),
-            auth: getStoredIdentity() || undefined
+            instruction: aiInstruction.value.trim()
           })
         });
         var data = await response.json();
@@ -304,8 +291,8 @@
       }
     });
 
-    function enterEditMode() {
-      var identity = getStoredIdentity();
+    async function enterEditMode() {
+      var identity = await getStoredIdentity();
       if (!identity) {
         startGitHubOAuth();
         return;
@@ -358,7 +345,6 @@
             track_slug: trackSlug,
             edits: edits,
             note: note.value.trim() || undefined,
-            auth: getStoredIdentity() || undefined,
             _hp: ''
           })
         });
@@ -386,8 +372,10 @@
       }
     });
 
-    renderToggle();
-    if (autoEnterEditMode) enterEditMode();
+    getStoredIdentity().then(function (identity) {
+      renderToggle();
+      if (identity) enterEditMode();
+    });
 
     cleanupCurrentPage = function () {
       if (bar.parentNode) bar.parentNode.removeChild(bar);

@@ -102,53 +102,33 @@ noindex: true
   const container = document.getElementById('track-content');
 
   // ---- GitHub OAuth identity helpers ----
-  // Parse a fresh identity from the URL fragment (returned by github-oauth-callback).
-  let autoEnterEditMode = false;
-  (function parseIdentityFragment() {
-    const hash = window.location.hash;
-    const idMatch    = hash.match(/[#&]wt-identity=([^&]+)/);
-    const errMatch   = hash.match(/[#&]wt-auth-error=([^&]+)/);
-    if (idMatch) {
-      try {
-        const identity = JSON.parse(decodeURIComponent(idMatch[1]));
-        if (identity.exp > Date.now()) {
-          sessionStorage.setItem('wt-identity', JSON.stringify(identity));
-          autoEnterEditMode = true;
-        }
-      } catch { /* ignore malformed token */ }
-    } else if (errMatch) {
-      console.warn('GitHub OAuth error:', decodeURIComponent(errMatch[1]));
-    }
-    // Clean the fragment from the URL regardless.
-    if (idMatch || errMatch) {
-      history.replaceState(null, '', window.location.pathname + window.location.search);
-    }
-  })();
-
-  function getStoredIdentity() {
+  let cachedIdentity = null;
+  let identityLoaded = false;
+  async function getStoredIdentity() {
+    if (identityLoaded) return cachedIdentity;
     try {
-      const stored = sessionStorage.getItem('wt-identity');
-      if (!stored) return null;
-      const identity = JSON.parse(stored);
-      if (identity.exp < Date.now()) {
-        sessionStorage.removeItem('wt-identity');
-        return null;
-      }
-      return identity;
+      const response = await fetch('/.netlify/functions/github-oauth-session', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      });
+      const data = await response.json();
+      cachedIdentity = data.identity || null;
     } catch { return null; }
+    identityLoaded = true;
+    return cachedIdentity;
   }
 
   function startGitHubOAuth() {
-    const state = encodeURIComponent(JSON.stringify({
-      returnUrl: window.location.pathname + window.location.search,
-    }));
-    const redirectUri = window.location.origin + '/.netlify/functions/github-oauth-callback';
-    window.location.href =
-      'https://github.com/login/oauth/authorize' +
-      '?client_id=' + encodeURIComponent(GITHUB_CLIENT_ID) +
-      '&redirect_uri=' + encodeURIComponent(redirectUri) +
-      '&scope=public_repo' +
-      '&state=' + state;
+    window.location.href = '/.netlify/functions/github-oauth-start?returnUrl=' +
+      encodeURIComponent(window.location.pathname + window.location.search);
+  }
+
+  const oauthError = new URLSearchParams(window.location.search).get('wt-auth-error');
+  if (oauthError) {
+    console.warn('GitHub OAuth error:', oauthError);
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete('wt-auth-error');
+    history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search);
   }
 
   if (!albumSlug || !trackSlug) {
@@ -480,7 +460,7 @@ noindex: true
     let editMode = false;
 
     function renderEditToggle() {
-      const identity = getStoredIdentity();
+      const identity = cachedIdentity;
       editToggleBtn.innerHTML = '';
 
       const action = el('span');
@@ -507,7 +487,9 @@ noindex: true
       );
     }
 
-    renderEditToggle();
+    getStoredIdentity().then(function () {
+      renderEditToggle();
+    });
 
     // Sticky submit bar — z-index 7000 keeps it below the audio/Apple Music FABs (9000)
     const bar = el('div', {
@@ -591,7 +573,12 @@ noindex: true
         });
         signOut.textContent = '\u00D7';
         signOut.addEventListener('click', function () {
-          sessionStorage.removeItem('wt-identity');
+          fetch('/.netlify/functions/github-oauth-session', {
+            method: 'POST',
+            credentials: 'same-origin',
+          }).catch(function () {});
+          cachedIdentity = null;
+          identityLoaded = true;
           exitEditMode();
           renderIdentityEl(null);
           renderEditToggle();
@@ -664,8 +651,8 @@ noindex: true
       updateCount();
     });
 
-    function enterEditMode() {
-      const identity = getStoredIdentity();
+    async function enterEditMode() {
+      const identity = await getStoredIdentity();
       if (!identity) {
         // Not signed in — kick off OAuth, which will return to this page and
         // set autoEnterEditMode so we enter edit mode on return.
@@ -728,7 +715,6 @@ noindex: true
             track_slug: trackSlug,
             edits: edits,
             note: note || undefined,
-            auth: getStoredIdentity() || undefined,
             _hp: '',
           }),
         });
